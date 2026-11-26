@@ -10,6 +10,10 @@ verify it. See analysis/firmware/hfb-checksum.md.
 The body must already be the full image-after-the-2-CRC-bytes, including the model/version footer
 (e.g. "AHJX01\\n" + version) that the tool checks. Building that body from our own firmware image is
 a separate step (needs the exact footer offset/padding the bootloader expects).
+
+Update 2026-11-26: the body also starts with a 2-byte inner CRC (same algorithm) over the 64 KB STM32 image
+at file[4:0x10004], and must carry the vendor nRF52832 section; this script does NOT compute the inner CRC.
+Layout in analysis/firmware/hfb-checksum.md.
 """
 import sys
 

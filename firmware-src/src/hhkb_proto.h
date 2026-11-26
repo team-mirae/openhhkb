@@ -1,7 +1,7 @@
 /* openhhkb clean-room firmware: portable config-protocol core (HHKB Professional Hybrid).
  *
  * Hardware-independent. The same core compiles for the host (unit tests, replaying captured
- * traffic) and for the STM32F0 target (wired to USB HID interface 2, the 0xFF00/0x01 64-byte
+ * traffic) and for the MCU target (wired to USB HID interface 2, the 0xFF00/0x01 64-byte
  * vendor channel). It owns no I/O: feed it an output report, it fills reply report(s) and
  * mutates device state. Protocol reverse-engineered from captures only; see
  * analysis/hhkb-hybrid-jis/captures/. No vendor code is used.

@@ -1,3 +1,6 @@
+/* !!! WRONG MCU (2026-11-26): the Hybrid's main MCU is an STM32L072RBT6 (STM32L0, Cortex-M0+), not STM32F0
+ * (see analysis/firmware/hardware-id.md). This file targets STM32F0 and is wrong for the real board.
+ * Do not flash anything built from it. */
 /* Placeholder board layer so the firmware image links and is structurally valid.
  * TODO: replace with the real STM32F0 USB FS device stack (3 HID interfaces from our
  * captured descriptors) and the Topre matrix scanner. These stubs do nothing. */

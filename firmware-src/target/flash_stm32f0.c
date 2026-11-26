@@ -1,5 +1,10 @@
+/* !!! WRONG MCU (2026-11-26): the Hybrid's main MCU is an STM32L072RBT6 (STM32L0, Cortex-M0+), not STM32F0
+ * (see analysis/firmware/hardware-id.md). This file targets STM32F0 and is wrong for the real board.
+ * Do not flash anything built from it. */
 /* STM32F0 flash primitives + jump to the resident bootloader.
- * Register addresses from the STM32F0 reference manual (FLASH @ 0x40022000). */
+ * Register addresses from the STM32F0 reference manual (FLASH @ 0x40022000).
+ * On STM32L0 the FLASH block is at the same base but the layout differs (ACR, PECR, PDKEYR, PEKEYR,
+ * PRGKEYR, ...; word programming, page erase via PECR), so these KEYR/CR/AR writes are wrong there. */
 #include "hhkb_board.h"
 #include <stdint.h>
 

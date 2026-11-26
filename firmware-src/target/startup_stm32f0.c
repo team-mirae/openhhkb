@@ -1,3 +1,6 @@
+/* !!! WRONG MCU (2026-11-26): the Hybrid's main MCU is an STM32L072RBT6 (STM32L0, Cortex-M0+), not STM32F0
+ * (see analysis/firmware/hardware-id.md). This file targets STM32F0 and is wrong for the real board.
+ * Do not flash anything built from it. */
 /* Minimal STM32F0 (Cortex-M0) startup: vector table, reset handler, C runtime init.
  * 16 core entries + 32 IRQ slots = 48, matching the vendor image's table. */
 #include <stdint.h>

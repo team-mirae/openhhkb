@@ -1,3 +1,6 @@
+/* !!! WRONG MCU (2026-11-26): the Hybrid's main MCU is an STM32L072RBT6 (STM32L0, Cortex-M0+), not STM32F0
+ * (see analysis/firmware/hardware-id.md). This file targets STM32F0 and is wrong for the real board.
+ * Do not flash anything built from it. */
 /* STM32F0 USB full-speed device driver for the openhhkb Hybrid firmware.
  *
  * Implements board_usb_init() / board_usb_send() and the standard enumeration + HID class
@@ -7,6 +10,8 @@
  * !!! NOT YET TESTED ON HARDWARE. There is no STM32F0 USB model in QEMU and no board here, so
  * this compiles and follows RM0091 but has not been enumerated. Do not flash expecting it to
  * work untested. Clock assumes STM32F072 HSI48 + CRS (crystalless). An F070 needs an HSE path.
+ * (The real part, STM32L072, is also crystalless via HSI48 + CRS, but its RCC layout differs: HSI48 is
+ * enabled in RCC_CRRCR and routed via CCIPR, not RCC_CR2/CFGR3. Needs an L0 port.)
  */
 #include "hhkb_board.h"
 #include "usb_descriptors.h"

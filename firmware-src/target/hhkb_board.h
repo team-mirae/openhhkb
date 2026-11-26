@@ -20,7 +20,8 @@ void board_keyboard_send(const uint8_t *report8);
 /* Jump to the resident vendor bootloader at 0x08000000 (handles the firmware update). */
 void board_enter_bootloader(void);
 
-/* Self-flash primitives (STM32F0), used only if we ever flash without the bootloader. */
+/* Self-flash primitives (currently STM32F0 -- wrong MCU, real part is STM32L072), used only if we ever
+ * flash without the bootloader. */
 int board_flash_unlock(void);
 int board_flash_erase_page(uint32_t addr);
 int board_flash_write(uint32_t addr, const uint8_t *data, uint32_t len);

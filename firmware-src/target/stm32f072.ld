@@ -1,6 +1,11 @@
-/* openhhkb application linker script for STM32F072CB (best-guess part).
+/* !!! WRONG MCU (2026-11-26): the Hybrid's main MCU is an STM32L072RBT6 (STM32L0, Cortex-M0+), not STM32F0
+ * (see analysis/firmware/hardware-id.md). This file targets STM32F0 and is wrong for the real board.
+ * Do not flash anything built from it. */
+/* openhhkb application linker script for STM32F072CB (best-guess part, 2026-11-17).
  * Flash 128 KB: 0x08000000 bootloader (64 KB), application at 0x08010000 (64 KB).
- * RAM 16 KB at 0x20000000. Confirm against the physical board before flashing. */
+ * RAM 16 KB at 0x20000000. Confirm against the physical board before flashing.
+ * Real part (2026-11-26): STM32L072RBT6 -- same 128 KB flash and Bank 2 at 0x08010000, but 20 KB RAM
+ * and 6 KB data EEPROM at 0x08080000. An L0 port would set RAM LENGTH = 20K. */
 
 MEMORY
 {

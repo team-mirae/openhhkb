@@ -9,6 +9,13 @@ macOS keyboard tools still work) to show it installed.
 `analysis/keymap-tools/`, `analysis/firmware/`). No vendor code or firmware bytes are included. Vendor images stay
 in the git-ignored `firmware/` directory and are only used as test fixtures.
 
+> **Correction (2026-11-26): wrong target MCU.** The Hybrid's main MCU is an **STM32L072RBT6** (STM32L0,
+> Cortex-M0+, 128 KB flash, 20 KB RAM, 6 KB data EEPROM, crystalless USB via HSI48 + CRS), read off a real board —
+> not the STM32F0 assumed when `target/` was written. The startup, clock, USB, flash and linker code in `target/`
+> is STM32F0 code and is **wrong for the real keyboard; never flash it**. `make fw` now refuses to build unless
+> `BUILD_WRONG_MCU=1` is passed (compile check only). The portable protocol core (`src/`) and the host tests are
+> unaffected. An L0 port of `target/` is not done. See `analysis/firmware/hardware-id.md`.
+
 ## Status
 
 | Piece | State |
@@ -17,11 +24,11 @@ in the git-ignored `firmware/` directory and are only used as test fixtures.
 | Default keymap (`src/default_keymap.h`, generated) | done (A S D F → H H K B; Z `/` `\` kept) |
 | Firmware-update receiver (reassembles an uploaded `.hfb`) | done in the core; self-flash to real flash: TODO |
 | Host test suite (`test/`) | done — replays captures, round-trips keymaps, reassembles the vendor image |
-| STM32F0 target build (startup, linker, image) | done — `make fw` builds `hhkb_fw.bin` at `0x08010000` |
-| Core verified on real Cortex-M0 (QEMU) | done — `make qemu` runs the core under `qemu-system-arm` |
-| STM32F0 USB FS device stack + HID | written + builds; descriptors validated vs our scan. **NOT hardware-tested** (no F0 USB model in QEMU, no board) |
+| STM32F0 target build (startup, linker, image) | built, but **wrong MCU** (real part is STM32L072) — `make fw` is blocked; L0 port: TODO |
+| Core verified on a Cortex-M0 (QEMU) | done — `make qemu` runs the core under `qemu-system-arm` (M0 code also runs on the L072's M0+) |
+| STM32F0 USB FS device stack + HID | written + builds; descriptors validated vs our scan. **Wrong MCU** (L0 RCC/USB clocking differs) and **NOT hardware-tested** |
 | Matrix scanning (so it can type) | not required for recovery — the ASDF→HHKB marker shows in the tool's keymap view without typing |
-| `.hfb` header checksum (so the stock bootloader accepts our image) | TODO (open item) |
+| `.hfb` header checksum (so the stock bootloader accepts our image) | outer + inner CRC known (`analysis/firmware/hfb-checksum.md`); `pack_hfb.py` does not write the inner CRC yet |
 | Studio (different MCU + `MAIN` container + boot-mode) | not started |
 
 ## Layout
@@ -38,7 +45,7 @@ test/run_tests.py      host tests (see below)
 
 ```
 make test     # host: build the CLI and run the protocol suite
-make fw        # cross-build the STM32F0 image (build/hhkb_fw.bin at 0x08010000)
+make fw        # BLOCKED: STM32F0 image, wrong MCU (BUILD_WRONG_MCU=1 to compile-check only)
 make qemu      # run the core on a Cortex-M0 under QEMU (microbit), semihosting output
 make gen       # regenerate default_keymap.h
 ```
@@ -55,12 +62,18 @@ The suite (`test/run_tests.py`) checks:
 
 ## Target MCU (from `analysis/firmware/hardware-id.md`)
 
-STM32F0 (Cortex-M0), best guess **STM32F072CB / F070CB**: 128 KB flash (64 KB bootloader at `0x08000000`,
-application at `0x08010000`), 16 KB RAM, USB FS. Not yet confirmed against the physical board — must be before
-anything is flashed to real hardware.
+**STM32L072RBT6** (STM32L0, Cortex-M0+, LQFP64), confirmed 2026-11-26 from the board silkscreen: 128 KB flash
+(Bank 1 = PFU updater/bootloader at `0x08000000`, Bank 2 = application at `0x08010000`), 20 KB RAM at
+`0x20000000`, 6 KB data EEPROM at `0x08080000` (Bank 2 boot flag at `0x08080360`), USB FS crystalless via
+HSI48 + CRS. A separate nRF52832 module handles Bluetooth.
+
+*Superseded (2026-11-17 guess):* STM32F0 (Cortex-M0), best guess STM32F072CB / F070CB, 16 KB RAM. The code in
+`target/` was written for that guess.
 
 ## Safety
 
 Nothing here has been flashed to a real keyboard. A wrong image is exactly how "recovery firmware" bricks a device,
 so the target build will be validated under QEMU and against these captures before any hardware step, and the
-`.hfb` header checksum must be understood first.
+`.hfb` header checksum must be understood first. The current `target/` code is for the wrong MCU family (STM32F0)
+and must be ported to STM32L072 first. Note also that the stock bootloader checks the `.hfb`'s nRF52832 section
+before it marks Bank 2 bootable (`analysis/firmware/hfb-checksum.md`).
