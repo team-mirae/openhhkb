@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Emulate the HHKB Hybrid main MCU (STM32F0 / Cortex-M0) and run its firmware under Unicorn.
+"""Emulate the HHKB Hybrid main MCU (STM32L072RBT6 / Cortex-M0+) and run its firmware under Unicorn.
 
 Full boot-to-working-keyboard is NOT possible (no USB-FS peripheral, no Topre analog sensing models). This
 runs the CPU with stubbed peripheral MMIO so we can trace the firmware's code and analyse specific routines
-(e.g. the keymap -> HID report path). The .hfb is a multi-part container; the Cortex-M0 app is its first chunk,
-loaded at 0x08010000.
+(e.g. the keymap -> HID report path). The .hfb is a multi-part container (STM32 Bank 2 image + nRF52832 update);
+the STM32 app is its first chunk ([4:0x10004]), loaded at 0x08010000.
+
+The main MCU is STM32L072RBT6 (STM32L0), confirmed from the board silkscreen 2026-11-26; this tool originally
+assumed STM32F0 (see analysis/firmware/hardware-id.md).
 
     tools/fw-emu/emu.py firmware/HHKB820_FW_JP_A249.hfb [--trace N] [--pc 0xADDR] [--maxinsn N]
 
-Memory map: FLASH 0x08000000 (app at 0x08010000), RAM 0x20000000 (32 KB), peripherals 0x40000000/0x48000000,
-PPB 0xE0000000. Peripheral reads return 0xFFFFFFFF (so active-high "ready" flags pass); writes are logged.
+Memory map (STM32L072): FLASH 0x08000000 (app at 0x08010000), data EEPROM 0x08080000 (6 KB, mapped as 8 KB, reads
+0), RAM 0x20000000 (20 KB), peripherals 0x40000000 + L0 IOPORT/GPIO 0x50000000, PPB 0xE0000000. Peripheral reads return 0xFFFFFFFF (so active-high "ready" flags pass); writes are logged.
 """
 import argparse
 import struct
@@ -18,9 +21,10 @@ from unicorn.arm_const import *
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
 
 FLASH_BASE, FLASH_SIZE = 0x08000000, 0x00080000  # 512 KB window (covers app + trailing blobs)
-RAM_BASE, RAM_SIZE = 0x20000000, 0x00008000      # 32 KB
+EEPROM_BASE, EEPROM_SIZE = 0x08080000, 0x00002000  # L072 data EEPROM is 6 KB; Unicorn maps in 4 KB pages
+RAM_BASE, RAM_SIZE = 0x20000000, 0x00005000      # 20 KB (STM32L072)
 PERI1_BASE, PERI1_SIZE = 0x40000000, 0x00100000
-PERI2_BASE, PERI2_SIZE = 0x48000000, 0x00002000
+PERI2_BASE, PERI2_SIZE = 0x50000000, 0x00002000  # L0 IOPORT: GPIOA..H (F0 had GPIO at 0x48000000)
 PPB_BASE, PPB_SIZE = 0xE0000000, 0x00100000
 LOAD_ADDR = 0x08010000
 
@@ -38,10 +42,11 @@ def main():
     img = open(args.firmware, "rb").read()
     if img[:2] != b"\x24\x41" and img[4:8] == b"":
         pass
-    img = img[4:]  # strip the 2-byte CRC + 2-byte .hfb header -> raw ARM image
+    img = img[4:]  # strip the outer CRC [0:2] + inner STM32 CRC [2:4] -> raw ARM image (+ trailing nRF data)
 
     uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
     uc.mem_map(FLASH_BASE, FLASH_SIZE)
+    uc.mem_map(EEPROM_BASE, EEPROM_SIZE)
     uc.mem_map(RAM_BASE, RAM_SIZE)
     uc.mem_map(PERI1_BASE, PERI1_SIZE)
     uc.mem_map(PERI2_BASE, PERI2_SIZE)

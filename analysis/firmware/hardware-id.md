@@ -1,10 +1,45 @@
 # Firmware / MCU identification (from the official images)
 
-Derived only by reading the vendor firmware binaries (kept out of the repo under `firmware/`, git-ignored).
-No device was opened. These guide the clean-room (Tier B) recovery firmware; confirm against the physical
-board before trusting anything for a flash.
+Derived originally by reading the vendor firmware binaries only (kept out of the repo under `firmware/`,
+git-ignored). For the Hybrid, the main parts have since been read off a physical board (below); the Studio
+section is still binary-only. Confirm against the physical board before trusting anything for a flash.
 
 ## HHKB Professional Hybrid (PD-KB820 / PD-KB800) — `.hfb`
+
+> **Correction (2026-11-26): the main MCU is an STM32L072RBT6 (STM32L0, Cortex-M0+), not STM32F0.**
+> The silkscreen on a PD-KB820WS (HHKB Pro Hybrid Type-S JIS, rev A8, board Topre 39-AHJX-0121) reads
+> **STM32L072RBT6** — public teardown photo:
+> [`hhkb-hardware` teardown repo → `hhkb-professional-hybrid-type-s-jis/images/closeup-28.jpg`](https://github.com/team-mirae/hhkb-hardware/blob/main/hhkb-professional-hybrid-type-s-jis/images/closeup-28.jpg).
+> The same part is used by [aroum/dmk](https://github.com/aroum/dmk) (MIT), an open firmware for the Classic and
+> Hybrid that is hardware-verified on the ANSI Hybrid (`keyboards/hhkb/config.h`, `docs/en/*.md`).
+>
+> Why the old inference was wrong: every piece of evidence below (32-IRQ vector table, RCC at `0x40021000`,
+> FLASH interface at `0x40022000`, USB FS at `0x40005C00`) is **equally true of STM32L0**, so none of it
+> distinguished F0 from L0. The Unicorn run (`tools/fw-emu/`) stubs all MMIO, so "the F0 init executes" proved
+> nothing about the register layout either. The binary did contain L0-only evidence that was missed: re-checked
+> 2026-11-26, the A2.49 app image holds literal pool constants for the L0 IOPORT GPIO block
+> (`0x50000400`/`0x50000800`/`0x50000C00`/`0x50001C00` = GPIOB/C/D/H; F0 GPIO is at `0x48000000`, which never
+> appears), the L0 data EEPROM (`0x08080000`–`0x08081360`, including `0x08080360`) and the L0 system area
+> (`0x1FF80040`).
+
+### Confirmed (2026-11-26)
+
+| Property | Value | Source |
+|---|---|---|
+| Main MCU | **STM32L072RBT6** — Cortex-**M0+**, LQFP64, 128 KB flash, 20 KB RAM, 6 KB data EEPROM at `0x08080000`, crystalless USB FS (HSI48 + CRS) | board silkscreen (photo above); dmk |
+| Bluetooth | separate **nRF52832** module. JIS board (MD1): **Kaga FEI EC2832** (FCC ID `2AGNFEC2832`). dmk's docs name Taiyo Yuden **EYSHCNZWZ** (possibly the ANSI boards) | photo; dmk `docs/en/backup-restore.md` |
+| Debug / test points | CN6 footprint + pads labelled `GND` / `TX1` / `RX1` on the JIS board. STM32 SWD pads (on the Classic beside CN3: `GND NRST VCC` / `SWCLK SWDIO`) not yet located on the JIS Hybrid | photo; dmk `docs/en/install.md` |
+| Flash map | Bank 1 `0x08000000`–`0x0800FFFF` = PFU updater/bootloader (implements the `E1/E2/E3` receiver, talks to the nRF52832 over SPI); Bank 2 `0x08010000`–`0x0801FFFF` = application | dmk (ANSI Hybrid, hardware-verified; JIS untested) |
+| Bank 2 boot flag | EEPROM byte `0x08080360` = `0x01` (Hybrid). Factory EC thresholds at `0x08081000`–`0x080813FF` | dmk; both addresses appear as literals in the A2.49 image |
+| Recovery | ROM DFU (STM32 system bootloader, `0483:df11`) by shorting the right-hand pads of R6 and R85 while plugging USB (BOOT0 high) | dmk (not tried here) |
+| EC matrix | dual 4051 muxes, ADC on PA1, DIP switches PA3–PA7 + PC4 (SW6), LEDs PA8/PA9 | dmk `keyboards/hhkb/config.h` |
+
+`.hfb` layout (dmk, and re-checked here against both vendor images): see `hfb-checksum.md`.
+
+### Original inference from the binary (2026-11-17) — superseded
+
+Kept for the record. The **Core**, **Family**, **Initial SP → 16 KB part** and **Likely part** rows are wrong
+(see the correction above); the remaining rows still hold.
 
 | Property | Value | Source |
 |---|---|---|
@@ -20,6 +55,7 @@ board before trusting anything for a flash.
 Flash map (inferred): `0x08000000`–`0x0800FFFF` bootloader (64 KB), `0x08010000`–`0x0801FFFF` application (64 KB).
 The bootloader implements the `E0/E1/E2/E3` receiver (it must, since the app jumps to it on `0xE0` and the update
 needs no USB re-enumeration — see captures/).
+(This flash map and the bootloader role were right; dmk confirms them.)
 
 ## HHKB Studio (PD-ID100 / PD-ID120) — `MAIN` container `.bin`
 
@@ -46,12 +82,15 @@ So `0x08`/`0x0c` are the per-build varying fields (checksum + length/CRC), the k
 
 Studio next steps: confirm STM32F3 against the board, work out the `0x08`/`0x0c` header fields, and the boot-mode
 handshake (`0B 02` → re-enumerate as the `0xFF00/0x01` 64-byte bootloader + the `F7`/`F6` framing), which our
-emulator does not do yet. Studio is a separate, larger firmware effort than the Hybrid (M4 vs M0, and the emulator
+emulator does not do yet. Studio is a separate, larger firmware effort than the Hybrid (M4 vs M0+, and the emulator
 needs interface hot-swap to capture its update).
 
 ## Open items before any Tier B image can be built or flashed
-1. Confirm the exact MCU part from the physical PCB (silkscreen) — gates linker script, flash size, USB clock.
-2. Derive the `.hfb` header checksum (first 2 bytes) — the on-device **bootloader** verifies it; the keymap tool
-   does not (it accepted any value in our capture). Without this, a built image will not install.
+1. ~~Confirm the exact MCU part from the physical PCB (silkscreen)~~ — **done 2026-11-26: STM32L072RBT6.**
+   `firmware-src/target/` is still written for STM32F0 (startup, clock, USB, flash) and must be ported to L0
+   before anything is flashed.
+2. ~~Derive the `.hfb` header checksum (first 2 bytes)~~ — done (`hfb-checksum.md`): outer CRC at `[0:2]`, inner
+   CRC over the STM32 payload at `[2:4]`. The bootloader also checks the nRF section and the Bank 2 metadata.
 3. Studio: parse `MAIN` container + boot-mode protocol.
-4. No firmware read-back and no recovery path yet: a wrong image flashed to real hardware can brick it.
+4. No firmware read-back tested here yet. A hardware recovery path exists (ROM DFU via R6/R85, SWD — see above,
+   from dmk), but it has not been tried on a Hybrid here; a wrong image can still brick a keyboard.

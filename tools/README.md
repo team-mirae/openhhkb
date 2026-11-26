@@ -10,7 +10,7 @@ explicitly, with an on-screen backup, per the repo's ground rule.
 | [`vhhkb/`](vhhkb/) | Virtual HID keyboard: creates `IOHIDUserDevice`s inside a throwaway VM so an official tool talks to a fake keyboard. Driven over a line protocol. |
 | [`responder/`](responder/) | Host-side driver for `vhhkb`: presents a device profile, logs every report, and answers with hot-reloaded per-device reply rules. |
 | [`passthrough/`](passthrough/) | Logging HID passthrough: an official tool in the VM talks to the **real** keyboard on the host, every report logged, with writes/firmware-flash blocked by default. |
-| [`fw-emu/`](fw-emu/) | Emulate the Hybrid's STM32F0 main MCU under Unicorn and run the firmware image, for tracing/analysis (no USB or Topre models — not a working keyboard). |
+| [`fw-emu/`](fw-emu/) | Emulate the Hybrid's STM32L072 (Cortex-M0+) main MCU under Unicorn and run the firmware image, for tracing/analysis (no USB or Topre models — not a working keyboard). |
 | [`keymap/`](keymap/) | Read or write the Hybrid keymap over the vendor protocol (via `passthrough/hidbridge`), replicating the official tool's full per-profile apply sequence. `read` is safe; `set` is an explicit-OK config write. |
 
 Typical setups:

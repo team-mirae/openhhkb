@@ -151,9 +151,9 @@ about 67 s.
 
 | Offset | Content |
 |---|---|
-| 0–1 | `24 41`, sent in E1 (probably a checksum; not plain sum16 or CRC-16/CCITT) |
-| 2–3 | `d4 db`, sent as the first data bytes |
-| 4– | **plain, unencrypted ARM Cortex-M image**: initial SP `0x200024F0`, reset `0x080100D5`, so the app is linked at `0x08010000` (STM32-style flash, 64 KB bootloader below) |
+| 0–1 | `24 41`, sent in E1 (probably a checksum; not plain sum16 or CRC-16/CCITT) — *since solved: outer CRC-16 over `[2:]`, see `analysis/firmware/hfb-checksum.md`* |
+| 2–3 | `d4 db`, sent as the first data bytes — *since solved (2026-11-26): inner CRC-16 over the STM32 image `[4:0x10004]`* |
+| 4– | **plain, unencrypted ARM Cortex-M image**: initial SP `0x200024F0`, reset `0x080100D5`, so the app is linked at `0x08010000` (STM32-style flash, 64 KB bootloader below). *The MCU is an STM32L072RBT6 (Cortex-M0+), confirmed 2026-11-26 — see `analysis/firmware/hardware-id.md`* |
 | end | `ff…` padding, then `"AHJX01\n"` (model ID; the tool logs `appliableKeyboard: AHJX01`) + version `0a 02 04 09` (= A2.49) |
 
 After E3 the tool sent nothing more and showed "Writing is complete". The user reports that the real HHKB Hybrid
