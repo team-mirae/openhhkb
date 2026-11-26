@@ -53,7 +53,7 @@ Kept for the record. The **Core**, **Family**, **Initial SP → 16 KB part** and
 | Image trailer | `"AHJX01\n" <ver4>` | model id + version; tool logs `appliableKeyboard: AHJX01` |
 
 Flash map (inferred): `0x08000000`–`0x0800FFFF` bootloader (64 KB), `0x08010000`–`0x0801FFFF` application (64 KB).
-The bootloader implements the `E0/E1/E2/E3` receiver (it must, since the app jumps to it on `0xE0` and the update
+The bootloader implements the `E1/E2/E3` receiver. (Correction 2026-11-26: the app does not jump to it on `0xE0`. It writes EEPROM flags and resets; see `e0-handoff.md`. The update
 needs no USB re-enumeration — see captures/).
 (This flash map and the bootloader role were right; dmk confirms them.)
 

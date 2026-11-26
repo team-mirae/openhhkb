@@ -38,7 +38,7 @@ A2.49 image with one payload byte changed, differing only in the 2-byte CRC head
 
 | File | CRC header | Tool result |
 |---|---|---|
-| `…_badcrc.hfb` | original `0x2441` (now wrong) | **rejected**: "This firmware data cannot be applied to this model." (`…-badcrc-rejected.png`) |
+| `…_badcrc.hfb` | original `0x4124` (stored as bytes `24 41`, little-endian; now wrong) | **rejected**: "This firmware data cannot be applied to this model." (`…-badcrc-rejected.png`) |
 | `…_goodcrc.hfb` | `0x0095`, computed by our algorithm | **accepted**: shows "Updated firmware version : A2.49", enables "Write to HHKB" (`…-goodcrc-accepted.png`) |
 
 The payloads are identical; only the CRC differs. The tool accepting a CRC that **only our algorithm produced**
