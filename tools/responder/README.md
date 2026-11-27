@@ -29,7 +29,10 @@ Firmware-block payloads are redacted from the log (vendor binary).
 | `profiles/<device>.json` | device identity: VID/PID, version, strings, and the report-descriptor `.bin` paths (from `analysis/<device>/`) |
 | `rules/<device>.py` | `handle(iface, data, state) -> [(iface, bytes), …]`; reloaded on every change so you can iterate while a tool is connected |
 
-Current devices: `hhkb-hybrid-jis` (fully mapped), `hhkb-studio-jis` (connects; VIA-style), `realforce-x1p-jp-tkl`
+`--fast` skips a device's real delays (the Hybrid's restart, E1 erase and nRF acknowledgements).
+
+Current devices: `hhkb-hybrid-jis` (application and PFU's updater, as the real keyboard: E0 re-enumerates into the
+updater, E1–E3 install and come back as the application; see `analysis/firmware/bank1-updater.md`), `hhkb-studio-jis` (connects; VIA-style), `realforce-x1p-jp-tkl`
 (early handshake; REALFORCE CONNECT uses the same framing).
 
 ## Notes

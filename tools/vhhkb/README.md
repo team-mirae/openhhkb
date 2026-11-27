@@ -34,6 +34,14 @@ SET type=1 id=0 len=32: 02 10 01 02 00 00 …
 Note: macOS sets `Transport = "Virtual"` on user devices regardless of the property passed. The official tools
 do not match on `Transport`, so this should not matter.
 
+## Re-enumeration and the Hybrid
+
+`vhhkb` takes an optional HID country code per interface (`DEV … <country>`) and a `GONE` command, which removes
+every device as a reset does; the host then declares the devices again and sends `GO`. The responder uses this
+for the HHKB Hybrid (`tools/responder/rules/hhkb-hybrid-jis.py`): E0 drops the device and brings it back as PFU's
+Bank 1 updater, E3 brings it back as the application, with the real keyboard's replies and delays
+(`analysis/firmware/bank1-updater.md`). Rebuild and re-sign `vhhkb` in the VM after pulling.
+
 ## Next
 
 - `vhhkb` proper: load a device profile (VID/PID/strings/descriptors from `analysis/<device>/`), one

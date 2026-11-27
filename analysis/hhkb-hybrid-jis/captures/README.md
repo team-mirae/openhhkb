@@ -156,6 +156,10 @@ about 67 s.
 | 4– | **plain, unencrypted ARM Cortex-M image**: initial SP `0x200024F0`, reset `0x080100D5`, so the app is linked at `0x08010000` (STM32-style flash, 64 KB bootloader below). *The MCU is an STM32L072RBT6 (Cortex-M0+), confirmed 2026-11-26 — see `analysis/firmware/hardware-id.md`* |
 | end | `ff…` padding, then `"AHJX01\n"` (model ID; the tool logs `appliableKeyboard: AHJX01`) + version `0a 02 04 09` (= A2.49) |
 
+> **Correction (2026-11-28):** a real keyboard does re-enumerate: E0 resets it into PFU's Bank 1 updater, which
+> comes back with the same IDs and serial (byte 62 of `0x02` = 1), and E3 resets it into the new application.
+> The virtual device here didn't model the reset; it now does (`analysis/firmware/bank1-updater.md`).
+
 After E3 the tool sent nothing more and showed "Writing is complete". The user reports that the real HHKB Hybrid
 behaved the same: no restart or reconnect. So the update runs without USB re-enumeration: either the application
 firmware programs flash itself, or the bootloader keeps the same USB identity. `E0` is acked like any other command,

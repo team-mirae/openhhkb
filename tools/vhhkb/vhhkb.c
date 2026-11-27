@@ -4,12 +4,16 @@
 // creates devices and relays reports. Line protocol, tab-separated, one message per line:
 //
 //   host -> vhhkb
-//     DEV <idx> <vid> <pid> <version> <location> <product> <manufacturer> <descriptor-hex>
+//     DEV <idx> <vid> <pid> <version> <location> <product> <manufacturer> <descriptor-hex> [<country>]
+//                             <country>: HID country code of the interface (e.g. 15 = Japan); optional
 //     GO                      activate all declared devices
+//     GONE                    remove every device and forget the declarations, as when a real keyboard
+//                             resets and drops off the bus; declare again and GO to come back (re-enumerate)
 //     IN  <idx> <hex>         send an input report from device <idx> to the host OS
 //     QUIT
 //   vhhkb -> host
 //     READY <idx>             device <idx> created and active
+//     GONE                    every device removed
 //     OUT <idx> <type> <id> <hex>   output/feature report the OS sent to device <idx> (SetReport)
 //     GET <idx> <type> <id>   the OS asked for a report (GetReport); answered with zeros
 //     ERR <text>
@@ -78,7 +82,7 @@ static void setStr(CFMutableDictionaryRef d, CFStringRef k, const char *v) {
 static CFMutableDictionaryRef props[MAX_DEV];
 
 static void declare(char **f, int nf) {
-    if (nf != 9) { emit("ERR DEV needs 8 fields"); return; }
+    if (nf != 9 && nf != 10) { emit("ERR DEV needs 8 or 9 fields"); return; }
     int idx = atoi(f[1]);
     if (idx < 0 || idx >= MAX_DEV || props[idx]) { emit("ERR bad or duplicate idx %d", idx); return; }
     CFMutableDictionaryRef p = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks,
@@ -90,6 +94,7 @@ static void declare(char **f, int nf) {
     setStr(p, CFSTR(kIOHIDProductKey), f[6]);
     setStr(p, CFSTR(kIOHIDManufacturerKey), f[7]);
     setStr(p, CFSTR(kIOHIDTransportKey), "USB");
+    if (nf == 10) setNum(p, CFSTR(kIOHIDCountryCodeKey), strtol(f[9], NULL, 0));
     /* So hidapi (and anything matching on USB interface number) sees this as HID interface <idx>. */
     setNum(p, CFSTR("bInterfaceClass"), 3);   /* HID class */
     setNum(p, CFSTR("bInterfaceNumber"), idx);
@@ -103,7 +108,7 @@ static void declare(char **f, int nf) {
 
 static void activate(void) {
     for (int i = 0; i < MAX_DEV; i++) {
-        if (!props[i]) continue;
+        if (!props[i] || devs[i]) continue;
         IOHIDUserDeviceRef dev = IOHIDUserDeviceCreateWithProperties(kCFAllocatorDefault, props[i], 0);
         if (!dev) { emit("ERR create failed for %d (entitlement/AMFI?)", i); continue; }
         int idx = i;
@@ -125,6 +130,21 @@ static void activate(void) {
         devs[i] = dev;
         emit("READY\t%d", i);
     }
+}
+
+static void gone(void) {
+    for (int i = 0; i < MAX_DEV; i++) {
+        if (devs[i]) {
+            IOHIDUserDeviceCancel(devs[i]);
+            CFRelease(devs[i]);
+            devs[i] = NULL;
+        }
+        if (props[i]) {
+            CFRelease(props[i]);
+            props[i] = NULL;
+        }
+    }
+    emit("GONE");
 }
 
 static void input(char **f, int nf) {
@@ -150,6 +170,7 @@ int main(void) {
         if (!strcmp(f[0], "DEV")) declare(f, nf);
         else if (!strcmp(f[0], "GO")) activate();
         else if (!strcmp(f[0], "IN")) input(f, nf);
+        else if (!strcmp(f[0], "GONE")) gone();
         else if (!strcmp(f[0], "QUIT")) break;
         else emit("ERR unknown command %s", f[0]);
     }

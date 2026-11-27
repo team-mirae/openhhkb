@@ -10,6 +10,11 @@ hot-reloaded on every change. Never talks to real hardware.
 
 Profiles: tools/responder/profiles/<device>.json
 Rules:    tools/responder/rules/<device>.py, providing  handle(iface, data, state) -> [(iface, bytes), ...]
+          A rule can make the device reset and re-enumerate, as a real keyboard does: it sets
+          state["reenumerate"] = {"after": <seconds off the bus>, "as": <profile variant or None>}.
+          The variant's keys (profile["variants"][name]) replace the profile's own for the new
+          enumeration (e.g. a bootloader's USB identity). state["fast"] is True with --fast: rules
+          skip the real keyboard's delays (erase, verify, restart).
 Logs:     analysis/<device>/captures/<timestamp>.jsonl
 """
 import argparse
@@ -65,10 +70,12 @@ def main():
     ap.add_argument("device", help="profile name, e.g. hhkb-studio-jis")
     ap.add_argument("--vm", default="admin@192.168.64.3")
     ap.add_argument("--password", default=os.environ.get("VHHKB_PASSWORD", "admin"))
+    ap.add_argument("--fast", action="store_true", help="skip the real keyboard's delays")
     args = ap.parse_args()
 
     profile = json.loads((HERE / "profiles" / f"{args.device}.json").read_text())
     rules = Rules(HERE / "rules" / f"{args.device}.py")
+    rules.state["fast"] = args.fast
     capdir = ROOT / "analysis" / args.device / "captures"
     capdir.mkdir(parents=True, exist_ok=True)
     logpath = capdir / f"{dt.datetime.now():%Y%m%d-%H%M%S}.jsonl"
@@ -91,12 +98,26 @@ def main():
             proc.stdin.write(line + "\n")
             proc.stdin.flush()
 
-    for iface in profile["interfaces"]:
-        desc = (ROOT / iface["descriptor"]).read_bytes()
-        fields = ["DEV", iface["n"], profile["vid"], profile["pid"], profile["version"], profile["location"],
-                  profile["product"], profile["manufacturer"], desc.hex()]
-        send("\t".join(str(x) for x in fields))
-    send("GO")
+    def present(variant=None):
+        p = dict(profile, **(profile.get("variants", {}).get(variant, {}) if variant else {}))
+        for iface in p["interfaces"]:
+            desc = (ROOT / iface["descriptor"]).read_bytes()
+            fields = ["DEV", iface["n"], p["vid"], p["pid"], p["version"], p["location"],
+                      p["product"], p["manufacturer"], desc.hex()]
+            if "country" in iface:
+                fields.append(iface["country"])
+            send("\t".join(str(x) for x in fields))
+        send("GO")
+        log.write(json.dumps({"t": round(time.monotonic() - t0, 4), "event": f"present {variant or 'default'}"}) + "\n")
+        log.flush()
+
+    def reenumerate(after, variant):
+        time.sleep(0.05)  # let the last reply go out first, as the firmware does before it resets
+        send("GONE")
+        time.sleep(after)
+        present(variant)
+
+    present()
     print(f"[responder] {args.device}: logging to {logpath.relative_to(ROOT)}", file=sys.stderr)
 
     try:
@@ -115,7 +136,12 @@ def main():
                 for riface, rdata in replies or []:
                     record("in", riface, rdata)
                     send(f"IN\t{riface}\t{rdata.hex()}")
-            elif f[0] in ("READY", "GET", "ERR"):
+                re = rules.state.pop("reenumerate", None)
+                if re:
+                    print(f"[responder] device resets; back in {re['after']} s as {re.get('as') or 'default'}",
+                          file=sys.stderr)
+                    threading.Thread(target=reenumerate, args=(re["after"], re.get("as")), daemon=True).start()
+            elif f[0] in ("READY", "GET", "ERR", "GONE"):
                 print(f"[vhhkb] {' '.join(f)}", file=sys.stderr)
                 log.write(json.dumps({"t": round(time.monotonic() - t0, 4), "event": " ".join(f)}) + "\n")
                 log.flush()

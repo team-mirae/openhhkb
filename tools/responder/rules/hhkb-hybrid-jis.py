@@ -1,16 +1,41 @@
-"""Reply rules for a virtual HHKB Professional Hybrid (JIS), as seen by the HHKB Keymap Tool 2.0.1.
+"""Reply rules for a virtual HHKB Professional Hybrid Type-S (JIS), faithful to the real keyboard.
 
-Framing (from analysis/keymap-tools): request  AA AA <cmd> <chunk> <len> <payload...>   (64 B)
-                                       reply    55 55 <cmd> <status> <chunk> <len> <payload...>   (64 B)
-Everything below is a guess to be refined against the tool's behaviour. Edit freely: the responder reloads
-this file on every change.
+Two firmwares answer on the vendor interface (2), as on the real board:
+
+- the application (Bank 2, A2.49), which runs normally;
+- PFU's updater (Bank 1), a second complete keyboard firmware that takes over after E0 and receives E1-E3.
+
+Sources, in order of weight: replies captured from a real keyboard through tools/passthrough (2026-11-17), firmware
+installs on a real PD-KB820 (2026-11-27), and static analysis of the A2.49 application and of Bank 1
+(analysis/firmware/e0-handoff.md, analysis/firmware/bank1-updater.md). Anything not confirmed there is marked
+"guess" below.
+
+Framing: request  AA AA <cmd> <chunk> <len> <payload...>          (64 B, no report ID)
+         reply    55 55 <cmd> <status> <chunk> <len> <payload...>  (64 B, zero-padded; status 0 ok, 1 error)
+
+Unless the responder runs with --fast, the keyboard's own delays are kept: the restart after E0 and E3, the
+updater's ~13 s before it answers E1, and the nRF52832's acknowledgement of each Bluetooth-firmware block.
 """
 
 import json
 import pathlib
+import time
 
 VENDOR_IF = 2
 SIZE = 64
+
+FACTORY = pathlib.Path(__file__).resolve().parents[3] / "analysis/hhkb-hybrid-jis/factory-keymap.json"
+
+# The identity a real unit keeps in data EEPROM (0x08080310 type, 0x08080324 revision, 0x08080328 serial). Type and
+# revision are a real unit's (passthrough capture); the serial is made up.
+TYPE_NUMBER = "PD-KB820BS"
+REVISION = "A7"
+SERIAL = "VHHKB0000000001"
+APP_VERSION = bytes([0x0A, 0x02, 0x04, 0x09])   # A2.49, the latest application
+BOOT_VERSION = bytes([0x0B, 0x02, 0x02, 0x06])  # B2.26, Bank 1 as found on real units
+
+STM32_STREAM = 2 + 0x10000  # E2 data: inner CRC (2 B) + the 64 KB Bank 2 image, then the nRF section
+NRF_FIRST_BLOCK = 1150      # the updater's E2 count from which packets go to the nRF52832 (Bank 1, 0x8000480)
 
 
 def pad(b):
@@ -21,36 +46,107 @@ def reply(cmd, payload=b"", chunk=0x00, status=0x00):
     return pad([0x55, 0x55, cmd, status, chunk, len(payload)] + list(payload))
 
 
+def error(cmd):
+    return reply(cmd, status=0x01)
+
+
+def unknown():
+    """Both firmwares answer a command they don't handle with command byte 0x99, status 1."""
+    return error(0x99)
+
+
 def ascii_field(s, n):
     return s.encode("ascii")[:n].ljust(n, b"\x00")
 
 
-def keyboard_info(state):
-    # Offsets are from the reply start, as parsed by HHKBDriver.command02GetKeyboardInformation():
-    #   6..26 type number (string), 26..30 revision (string), 30..46 serial (string),
-    #   46..50 app firmware version, 54..58 boot firmware version (UInt8ToVersion), 62 running firmware state.
-    b = bytearray(SIZE)
-    b[0:6] = bytes([0x55, 0x55, 0x02, 0x00, 0x00, 0x38])
-    b[6:26] = ascii_field("PD-KB820BS", 20)
-    b[26:30] = ascii_field("A", 4)
-    b[30:46] = ascii_field("VHHKB0000000001", 16)
-    # Version bytes print as "%X%x.%x%x": 0A 02 04 08 -> "A2.48". Latest for PD-KB820BS on PFU's update
-    # server (HHKBVersion.json, 2026-11-16) is A2.49, so the tool should offer an update.
-    b[46:50] = state.get("app_version", bytes([0x0A, 0x02, 0x04, 0x08]))
-    b[54:58] = bytes([0x0A, 0x01, 0x00, 0x00])
-    b[62] = 0x00
+def crc16(data):
+    """CRC-16/MCRF4XX (reflected 0x8408, init 0xFFFF): the .hfb's outer and inner CRC, and what E3 checks."""
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0x8408 if crc & 1 else crc >> 1
+    return crc
+
+
+def init(state):
+    """The board as a unit is found: DIP SW1 and SW5 ON (as on both real units seen), application running."""
+    if "eeprom" in state:
+        return
+    state["running"] = "application"
+    state["eeprom"] = {
+        "boot_flag": 1,              # 0x08080360: Bank 1 may boot Bank 2
+        "bank2_crc": None,           # 0x08080370: CRC tag of Bank 2 (None: matches what is installed)
+        "update_requested": 0,       # 0x08081350
+        "app_version": APP_VERSION,  # 0x08081338: written by the application, reported by Bank 1
+    }
+    state["dipsw"] = [1, 0, 0, 0, 1, 0]  # SW1..SW6, 1 = ON
+    state["sleep"] = 0x3C                # GetSleepSetting on a real unit (passthrough capture)
+
+
+def keyboard_mode(state):
+    """The active profile: DIP SW1 and SW2 (0 HHK, 1 Mac, 2 Lite, 3 Secret). A real unit with SW1 ON reports 1."""
+    d = state["dipsw"]
+    return d[0] | d[1] << 1
+
+
+def keyboard_info(state, running_state):
+    # 55 55 02 00 00 39, then: 6..26 type number, 26..30 revision, 30..46 serial, 46..50 app version,
+    # 54..58 boot version, 62 running firmware (0 application, 1 updater).
+    b = bytearray(reply(0x02, bytes(0x39)))
+    b[6:26] = ascii_field(TYPE_NUMBER, 20)
+    b[26:30] = ascii_field(REVISION, 4)
+    b[30:46] = ascii_field(SERIAL, 16)
+    b[46:50] = state["eeprom"]["app_version"]
+    b[54:58] = BOOT_VERSION
+    b[62] = running_state
     return bytes(b)
 
 
-FACTORY = pathlib.Path(__file__).resolve().parents[3] / "analysis/hhkb-hybrid-jis/factory-keymap.json"
+def dipsw_info(state):
+    """12 bytes: one per switch (1 = ON), then 6 zeros."""
+    return reply(0x05, bytes(state["dipsw"]) + bytes(6))
 
 
-def factory_keymap(mode_fn):
-    """Factory default captured from the tool's factory reset; mode 0 only (fn byte 0 = Standard, 1 = Fn)."""
-    if mode_fn[:1] == b"\x10":  # shortcut (modifier) map, read only for newer firmware (A2.48): none set
+def factory_keymap(mode, fn):
+    """Factory default, captured from the tool's factory reset (served for every profile; guess for profiles other
+    than 0). The shortcut maps (mode | 0x10) are empty on a real unit (passthrough capture)."""
+    if mode & 0x10:
         return bytes(128)
     f = json.loads(FACTORY.read_text())
-    return bytes.fromhex(f["fn"] if mode_fn[1:2] == b"\x01" else f["standard"])
+    return bytes.fromhex(f["fn"] if fn else f["standard"])
+
+
+def get_keymap(state, payload):
+    mode, fn = (payload[0], payload[1]) if len(payload) >= 2 else (0, 0)
+    km = state.setdefault("keymap", {}).get((mode, fn)) or factory_keymap(mode, fn)
+    return [reply(0x87, km[0:58], chunk=0x41), reply(0x87, km[58:116], chunk=0x82),
+            reply(0x87, km[116:128], chunk=0xC3)]
+
+
+def set_keymap(state, chunk, payload):
+    """Chunk 0x41 = mode, fn + positions 0..56; 0x82 = 57..115; 0xC3 = 116..127. Every chunk is acked."""
+    if chunk == 0x41:
+        state["write_key"] = (payload[0], payload[1]) if len(payload) >= 2 else (0, 0)
+        state["write_buf"] = bytearray(payload[2:])
+    else:
+        state.setdefault("write_buf", bytearray()).extend(payload)
+    if chunk == 0xC3 and len(state["write_buf"]) == 128 and "write_key" in state:
+        state.setdefault("keymap", {})[state["write_key"]] = bytes(state["write_buf"])
+        print(f"=== stored keymap mode {state['write_key'][0]:#04x} fn {state['write_key'][1]}")
+    return reply(0x86)
+
+
+def restart(state, after=2.0):
+    """The firmware resets: the device drops off USB and Bank 1 decides what runs (0x800dae4). Bank 2 runs only when
+    the boot flag is 1 and Bank 2's CRC matches its tag (the calibration-valid flag, also checked, is set on real
+    units). Back on the bus after about 2 s (guess: Bank 1 waits up to 10 s for the nRF52832 at power-up)."""
+    e = state["eeprom"]
+    to_app = e["boot_flag"] == 1 and e["bank2_crc"] in (None, state.get("bank2_written_crc"))
+    state["running"] = "application" if to_app else "updater"
+    state.pop("update", None)
+    state["reenumerate"] = {"after": 0.3 if state.get("fast") else after, "as": None if to_app else "updater"}
+    print(f"=== reset: back as the {state['running']}")
 
 
 def redact(iface, data):
@@ -63,63 +159,138 @@ def redact(iface, data):
 def handle(iface, data, state):
     if iface != VENDOR_IF or len(data) < 5 or data[0:2] != b"\xaa\xaa":
         return []
+    init(state)
     cmd, chunk, n = data[2], data[3], data[4]
-    payload = data[5:5 + n]
-    state.setdefault("seen", []).append(cmd)
+    payload = bytes(data[5:5 + n])
+    bare = chunk == 0 and n == 0
+    if state["running"] == "application":
+        replies = application(state, cmd, chunk, n, payload, bare)
+    else:
+        replies = updater(state, cmd, chunk, n, payload, bare, data)
+    return [(iface, r) for r in replies]
 
-    if cmd == 0x01:  # NotifyApplicationState
-        return [(iface, reply(0x01))]
+
+def handoff(state, bare):
+    """E0: only the bare request. Writes three EEPROM words (boot flag 0, CRC tag 0, update requested 1), acks,
+    and resets into Bank 1. Both firmwares do the same."""
+    if not bare:
+        return [error(0xE0)]
+    e = state["eeprom"]
+    e["boot_flag"], e["bank2_crc"], e["update_requested"] = 0, 0, 1
+    restart(state)
+    return [reply(0xE0)]
+
+
+def application(state, cmd, chunk, n, payload, bare):
+    """The A2.49 application (dispatcher 0x0801aa20)."""
+    if cmd == 0x01:  # NotifyApplicationState(0 = tool starting, 1 = done)
+        return [reply(0x01)]
     if cmd == 0x02:  # GetKeyboardInformation
-        return [(iface, keyboard_info(state))]
+        return [keyboard_info(state, 0)]
     if cmd == 0x04:  # ConfirmKeymap
-        return [(iface, reply(0x04))]
-    if cmd == 0x05:  # GetDipswInformation: 12 bytes
-        return [(iface, reply(0x05, state.get("dipsw", bytes(12))))]
-    if cmd == 0x06:  # GetKeyboardMode: 1 byte
-        return [(iface, reply(0x06, bytes([state.get("mode", 0)])))]
-    if cmd == 0x07:  # ResetDIPSW(keyboardMode)
-        state["mode"] = payload[0] if payload else 0
-        return [(iface, reply(0x07))]
-    if cmd == 0x08:  # ResetSleepSetting
-        state["sleep"] = payload[:1]
-        return [(iface, reply(0x08))]
-    if cmd == 0x09:  # GetSleepSetting: 1 byte
-        return [(iface, reply(0x09, state.get("sleep", b"\x00")))]
-    if cmd == 0x87:  # GetKeymap(mode, fn): 128 bytes in chunks of 58, 58, 12
-        km = state.setdefault("keymap", {}).get(bytes(payload)) or factory_keymap(payload)
-        return [(iface, reply(0x87, km[0:58], chunk=0x41)),
-                (iface, reply(0x87, km[58:116], chunk=0x82)),
-                (iface, reply(0x87, km[116:128], chunk=0xC3))]
-    if cmd == 0x86:  # SetKeymap: chunk 0x41 = mode, fn + positions 0..56; 0x82 = 57..115; 0xC3 = 116..127
-        if chunk == 0x41:
-            state["write_key"] = bytes(payload[:2])
-            state["write_buf"] = bytearray(payload[2:])
-        else:
-            state.setdefault("write_buf", bytearray()).extend(payload)
-        if chunk == 0xC3 and len(state["write_buf"]) == 128:
-            state.setdefault("keymap", {})[state["write_key"]] = bytes(state["write_buf"])
-            print(f"=== stored keymap mode/fn {state['write_key'].hex()}")
-        return [(iface, reply(0x86))]
-    if cmd in (0xE0, 0xE1, 0xE2, 0xE3):  # firmware update: ack and record, never "flash" anything
-        print(f"!!! firmware command {cmd:#04x} chunk={chunk:#04x} len={n} head={bytes(payload[:8]).hex()}")
-        fw = state.setdefault("fw", bytearray())
-        if cmd == 0xE1:
-            state["fw_start"] = bytes(payload)
-            fw.clear()
-        elif cmd == 0xE2:
-            fw.extend(data[7:5 + n])  # skip "aa aa e2 00 <len>" and the 2-byte block number
-            # The tool expects "55 55 e2 00 00 02" + 2 bytes; it accepted any value there. Echo the block number.
-            return [(iface, reply(0xE2, bytes(data[5:7])))]
-        elif cmd == 0xE3:
-            # Upload framing (captured 2026-11-16): E2 = "aa aa e2 00 <len> <block LE16> <len-2 data bytes>",
-            # the concatenated data is the .hfb file minus its first 2 bytes (those go in E1 after the size).
-            # The image ends with "<model id> 0a <version 4 B>", e.g. "AHJX01\n" 0a 02 04 09 = A2.49.
-            out = FACTORY.parent / "captures" / f"firmware-upload-{len(fw)}B.bin"  # git-ignored (vendor binary)
-            out.write_bytes(bytes(fw))
-            tail = bytes(fw).rstrip(b"\x00").rstrip(b"\xff")
-            if len(tail) >= 4:
-                state["app_version"] = tail[-4:]  # pretend the flash succeeded: report the new version
-            print(f"=== wrote {out.name}; now reporting version {state.get('app_version', b'').hex()}")
-        return [(iface, reply(cmd))]
-    print(f"??? unknown command {cmd:#04x}")
-    return []
+        return [reply(0x04)]
+    if cmd == 0x05:  # GetDipswInformation
+        return [dipsw_info(state)]
+    if cmd == 0x06:  # GetKeyboardMode
+        return [reply(0x06, bytes([keyboard_mode(state)]))]
+    if cmd == 0x07:  # ResetDIPSW(mode), sent last when the tool applies a keymap (guess: no visible effect)
+        return [reply(0x07)]
+    if cmd == 0x08:  # ResetSleepSetting(minutes)
+        if payload:
+            state["sleep"] = payload[0]
+        return [reply(0x08)]
+    if cmd == 0x09:  # GetSleepSetting
+        return [reply(0x09, bytes([state["sleep"]]))]
+    if cmd == 0x86:
+        return [set_keymap(state, chunk, payload)]
+    if cmd == 0x87:  # GetKeymap(mode, fn): three chunks
+        return get_keymap(state, payload)
+    if cmd == 0xE0:
+        return handoff(state, bare)
+    if cmd in (0xE1, 0xE2, 0xE3, 0xE6, 0xE7):  # the update itself goes to Bank 1: the application refuses it
+        return [error(cmd)]
+    return [unknown()]
+
+
+def updater(state, cmd, chunk, n, payload, bare, data):
+    """PFU's Bank 1 updater (dispatcher 0x800b3d8)."""
+    up = state.get("update")
+    if up is not None:  # after E1 only E2 and E3 are answered; anything else (E1 included) gets no reply
+        if cmd == 0xE2:
+            return e2(state, up, data, n)
+        if cmd == 0xE3:
+            return e3(state, up)
+        print(f"--- updater in update mode: {cmd:#04x} gets no reply")
+        return []
+
+    if cmd == 0x01:  # chunk 0 and len 1 only; any other length gets no reply at all
+        if n != 1:
+            return []
+        return [reply(0x01) if chunk == 0 else error(0x01)]
+    if cmd == 0x02:
+        return [keyboard_info(state, 1) if bare else error(0x02)]
+    if cmd in (0x03, 0x04):
+        return [reply(cmd) if bare else error(cmd)]
+    if cmd == 0x05:
+        return [dipsw_info(state) if bare else error(0x05)]
+    if cmd == 0x06:
+        return [reply(0x06, bytes([keyboard_mode(state)])) if bare else error(0x06)]
+    if cmd == 0x07:
+        return [reply(0x07) if chunk == 0 and n == 1 else error(0x07)]
+    if cmd == 0x86:
+        return [set_keymap(state, chunk, payload)]
+    if cmd == 0x87:
+        return get_keymap(state, payload)
+    if cmd == 0xE0:  # Bank 1 comes back as itself
+        return handoff(state, bare)
+    if cmd == 0xE1:  # FirmupStart: checks only chunk 0 and len 8 (the size and outer CRC are not used)
+        if chunk != 0 or n != 8:
+            return [error(0xE1)]
+        print(f"!!! E1: size {int.from_bytes(payload[0:4], 'little')}; erasing Bank 2")
+        if not state.get("fast"):
+            time.sleep(12)  # nRF link flush + SPI handshake + erase: E1's reply took about 13 s on hardware
+        state["update"] = {"count": 0, "stream": bytearray()}
+        state["eeprom"]["bank2_crc"] = 0
+        state["bank2_written_crc"] = -1  # Bank 2 is erased: nothing matches until E3 succeeds
+        return [reply(0xE1)]
+    if cmd in (0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7):  # before E1
+        return [error(cmd)]
+    return [unknown()]  # 0x00, 0x08, 0x09 and anything else
+
+
+def e2(state, up, data, n):
+    """FirmupSend: <block LE16> <data>. The block number is not checked: data is taken in arrival order, and the
+    reply carries the updater's own packet count (from 0), not the host's block number."""
+    count = up["count"]
+    up["stream"].extend(data[7:5 + n])
+    up["count"] = count + 1
+    if count >= NRF_FIRST_BLOCK and not state.get("fast"):
+        time.sleep(0.03)  # the reply waits for the nRF52832's acknowledgement over SPI (guess: ~30 ms, which fits
+        #                   the ~2 min 40 s a real install takes)
+    return [reply(0xE2, count.to_bytes(2, "little"))]
+
+
+def e3(state, up):
+    """FirmupEnd: CRC-16 over all of Bank 2 (unwritten bytes read 0xFF) against the inner CRC, the stream's first
+    two bytes. A mismatch is an error and the updater stays as it is. On success it stores the CRC tag; the boot
+    flag is set only when the nRF section was sent too, so an STM32-only upload comes back in the updater."""
+    stream = bytes(up["stream"])
+    image = stream[2:STM32_STREAM].ljust(0x10000, b"\xff")
+    inner = int.from_bytes(stream[0:2], "little") if len(stream) >= 2 else -1
+    got = crc16(image)
+    if got != inner:
+        print(f"!!! E3: Bank 2 CRC {got:#06x} != inner CRC {inner:#06x}: refused, still in the updater")
+        return [error(0xE3)]
+    e = state["eeprom"]
+    e["bank2_crc"] = state["bank2_written_crc"] = got
+    nrf = len(stream) > STM32_STREAM
+    if nrf:
+        e["boot_flag"] = 1
+        tail = stream.rstrip(b"\xff")  # the container ends "<model id> <version 4 B>" + 6 x FF
+        if len(tail) >= 4:
+            e["app_version"] = tail[-4:]  # the new application writes its version at boot
+    out = FACTORY.parent / "captures" / f"firmware-upload-{len(stream)}B.bin"  # git-ignored (vendor binary)
+    out.write_bytes(stream)
+    print(f"=== E3 ok: {len(stream)} B ({'with' if nrf else 'without'} the nRF section), wrote {out.name}")
+    restart(state)
+    return [reply(0xE3)]

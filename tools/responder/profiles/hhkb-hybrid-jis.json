@@ -1,5 +1,5 @@
 {
-  "_source": "analysis/hhkb-hybrid-jis (macOS IORegistry scan, 2026-11-16)",
+  "_source": "analysis/hhkb-hybrid-jis (macOS IORegistry scan, 2026-11-16); updater identity from analysis/firmware/bank1-updater.md",
   "vid": "0x04fe",
   "pid": "0x0022",
   "version": "0x0001",
@@ -7,8 +7,18 @@
   "product": "HHKB-Hybrid",
   "manufacturer": "PFU Limited",
   "interfaces": [
-    {"n": 0, "descriptor": "analysis/hhkb-hybrid-jis/report-descriptors/input0.bin", "role": "boot keyboard"},
+    {"n": 0, "descriptor": "analysis/hhkb-hybrid-jis/report-descriptors/input0.bin", "role": "boot keyboard", "country": 15},
     {"n": 1, "descriptor": "analysis/hhkb-hybrid-jis/report-descriptors/input1.bin", "role": "multimedia + NKRO"},
     {"n": 2, "descriptor": "analysis/hhkb-hybrid-jis/report-descriptors/input2.bin", "role": "vendor 0xFF00/0x01, keymap tool"}
-  ]
+  ],
+  "variants": {
+    "updater": {
+      "_note": "PFU's Bank 1 updater after E0: same IDs, strings and vendor interface; its keyboard interface reports country code 0, and its multimedia report descriptor is shorter (0x77 bytes, not captured here, so the application's is used)",
+      "interfaces": [
+        {"n": 0, "descriptor": "analysis/hhkb-hybrid-jis/report-descriptors/input0.bin", "role": "boot keyboard", "country": 0},
+        {"n": 1, "descriptor": "analysis/hhkb-hybrid-jis/report-descriptors/input1.bin", "role": "multimedia + NKRO"},
+        {"n": 2, "descriptor": "analysis/hhkb-hybrid-jis/report-descriptors/input2.bin", "role": "vendor 0xFF00/0x01"}
+      ]
+    }
+  }
 }
