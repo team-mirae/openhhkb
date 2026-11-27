@@ -135,20 +135,18 @@ Re-run with --confirm only if you are certain.",
     })
 }
 
-/// Perform the E0-E3 firmware update. Caller must have confirmed and validated via `plan_flash`.
+/// Send the container to a device that is already running its updater (after E0): E1-E3.
 ///
-/// NOTE: this framing matches REALFORCE CONNECT and happy-hacking-gnu byte-for-byte, but openhhkb
-/// has not itself completed a hardware flash. Flashing can brick the keyboard. CRC is recomputed
-/// over the body (the device computes it too; the stored header CRC is not trusted).
-pub fn execute_flash(proto: &Proto, bytes: &[u8]) -> Result<()> {
+/// The framing is the one the official tool sends: E1 carries the whole file's size and its stored outer
+/// CRC; E2 sends everything after that CRC in 57-byte blocks. The device verifies both CRCs itself.
+pub fn send_to_updater(proto: &Proto, bytes: &[u8], mut progress: impl FnMut(usize, usize)) -> Result<()> {
     let body = &bytes[2..];
-    let crc = crc16(body) as u32;
-    let size = body.len() as u32;
-
-    proto.firmup_enter()?;
-    proto.firmup_start(size, crc)?;
+    proto.firmup_start(bytes.len() as u32, [bytes[0], bytes[1]])?;
+    let mut sent = 0;
     for (i, chunk) in body.chunks(57).enumerate() {
         proto.firmup_send(i as u16, chunk)?;
+        sent += chunk.len();
+        progress(sent, body.len());
     }
     proto.firmup_end()?;
     Ok(())

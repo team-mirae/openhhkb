@@ -44,10 +44,17 @@ Per the repo ground rule, writes are gated — but `remap` only prompts for the 
   (four layers to the active mode profile, then commit). It refuses a file whose model doesn't
   match the connected keyboard.
 - `firmware-flash` validates the `.hfb` (CRC-16 over the body, model-ID footer vs the connected
-  model) and dry-runs without `--confirm`. With `--confirm` it performs the `E0`-`E3` update. This
-  framing matches REALFORCE CONNECT and `happy-hacking-gnu` byte-for-byte, but **openhhkb has not
-  itself completed a verified hardware flash** — flashing can brick the keyboard. It also enforces
-  the model-ID match the official tool does (a wrong-model image is refused).
+  model) and dry-runs without `--confirm`. With `--confirm` it performs the update the way the
+  official tool does: `E0` (the running application hands over to the updater), then it waits for
+  the keyboard to come back as the updater, recognised by its serial number, and sends `E1` (the
+  whole file's size, its stored outer CRC, two zero bytes), `E2` (everything after that CRC in
+  57-byte blocks, no padding) and `E3`, then waits for the keyboard to restart. Flashing can brick a
+  keyboard. It also enforces the model-ID match the official tool does (a wrong-model image is
+  refused).
+- A Hybrid running [dmk](https://github.com/aroum/dmk) with its PFU update channel (`HHKB_PFU_CHANNEL`)
+  shows up as `cafe:4014` ("running dmk"): it answers `GET_KEYBOARD_INFO` and `E0`, so
+  `firmware-info` and `firmware-flash` work on it without the SW6 switch. Its other commands are
+  refused (dmk keeps its own keymap).
 - `firmware-recovery` is **not implemented yet**.
 
 ## Formats

@@ -10,6 +10,8 @@ use std::ffi::CString;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Model {
     Hybrid,
+    /// A Hybrid running dmk with its PFU update channel (HHKB_PFU_CHANNEL): 0x02 and E0 only.
+    HybridDmk,
     Studio,
     RealforceX1P,
     RealforceCompact,
@@ -20,6 +22,7 @@ impl Model {
     pub fn from_ids(vid: u16, pid: u16) -> Model {
         match (vid, pid) {
             (0x04fe, 0x0022) => Model::Hybrid,
+            (0xcafe, 0x4014) => Model::HybridDmk,
             (0x04fe, 0x0015) => Model::Studio,
             (0x0853, 0x0322) => Model::RealforceX1P,
             (0x0853, 0x0200) => Model::RealforceCompact,
@@ -30,6 +33,7 @@ impl Model {
     pub fn label(&self) -> &'static str {
         match self {
             Model::Hybrid => "HHKB Professional Hybrid (Type-S)",
+            Model::HybridDmk => "HHKB Professional Hybrid running dmk (update channel)",
             Model::Studio => "HHKB Studio",
             Model::RealforceX1P => "Realforce X1P",
             Model::RealforceCompact => "Realforce Compact",
@@ -40,7 +44,7 @@ impl Model {
     /// Whether this version speaks the configuration/firmware protocol for this model.
     /// Only the Hybrid is fully supported; others are detect-only.
     pub fn full_support(&self) -> bool {
-        matches!(self, Model::Hybrid)
+        matches!(self, Model::Hybrid | Model::HybridDmk)
     }
 }
 
@@ -97,6 +101,8 @@ pub fn discover(api: &HidApi) -> Vec<Found> {
             Model::Hybrid | Model::RealforceX1P | Model::RealforceCompact => {
                 info.interface_number() == 2 || info.usage_page() == 0xFF00
             }
+            // dmk keeps the vendor interface under its own ids, but not as interface 2: by usage page only.
+            Model::HybridDmk => info.usage_page() == 0xFF00 && info.usage() == 0x01,
             // HHKB Studio: QMK RAW_HID on interface 1, usage page 0xFF60.
             Model::Studio => info.interface_number() == 1 || info.usage_page() == 0xFF60,
             Model::Unknown => false,

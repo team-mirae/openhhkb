@@ -14,7 +14,7 @@ use clap::Parser;
 use hidapi::HidApi;
 
 use cli::{Cli, Command, Format, Layer};
-use device::{discover, open, require_full_support, resolve};
+use device::{discover, open, require_full_support, resolve, Model};
 use keymap::Profile;
 use proto::Proto;
 
@@ -245,13 +245,61 @@ fn cmd_firmware_flash(api: &HidApi, device: &str, input: &std::path::Path, confi
         return Ok(());
     }
 
-    eprintln!(
-        "WARNING: flashing firmware. This is irreversible and can brick the keyboard. \
-The E0-E3 framing matches CONNECT/happy-hacking-gnu but openhhkb has not completed a verified hardware flash."
-    );
-    firmware::execute_flash(&proto, &bytes)?;
-    println!("firmware sent. Re-enumerate the device and verify with `openhhkb firmware-info`.");
+    eprintln!("WARNING: flashing firmware. This is irreversible and can brick the keyboard.");
+    let serial = info.serial.clone();
+    if info.running_firmware == 0 {
+        // The application is running: ask it to hand over to the updater, which re-enumerates.
+        proto.firmup_enter()?;
+        drop(dev);
+        println!("E0 accepted; waiting for the updater...");
+        std::thread::sleep(std::time::Duration::from_secs(3));
+    } else {
+        drop(dev);
+    }
+    let (updater, _) = wait_for_serial(&serial, |i| i.running_firmware != 0, 30)?;
+    let proto = Proto::new(&updater);
+    firmware::send_to_updater(&proto, &bytes, |sent, total| {
+        if sent == total || sent % (57 * 256) < 57 {
+            eprint!("\r  writing {:3}%", sent * 100 / total);
+        }
+    })?;
+    eprintln!();
+    drop(updater);
+    println!("firmware sent; waiting for the keyboard to restart...");
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    match wait_for_serial(&serial, |i| i.running_firmware == 0, 60) {
+        Ok((_, f)) => println!("back: {} ({})", f.label, f.id),
+        Err(_) => println!("the keyboard did not come back under a known id within 60 s; check it with `openhhkb list`"),
+    }
     Ok(())
+}
+
+struct Seen {
+    label: &'static str,
+    id: String,
+}
+
+/// Waits for a keyboard (PFU's or dmk's ids) whose GET_KEYBOARD_INFO reports `serial` and passes `want`.
+/// Re-enumerates every half second: after E0 or E3 the device comes back as a new USB device.
+fn wait_for_serial(serial: &str, want: impl Fn(&proto::Info) -> bool, secs: u64) -> Result<(hidapi::HidDevice, Seen)> {
+    let start = std::time::Instant::now();
+    loop {
+        if let Ok(api) = HidApi::new() {
+            for f in discover(&api) {
+                if !matches!(f.model, Model::Hybrid | Model::HybridDmk) {
+                    continue;
+                }
+                let Ok(dev) = open(&api, &f) else { continue };
+                if Proto::new(&dev).get_info().map(|i| i.serial == serial && want(&i)).unwrap_or(false) {
+                    return Ok((dev, Seen { label: f.model.label(), id: f.id() }));
+                }
+            }
+        }
+        if start.elapsed().as_secs() >= secs {
+            anyhow::bail!("no keyboard with serial {serial:?} within {secs} s");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
 }
 
 /// Loose model compatibility: compare the file's model string against the device type number.

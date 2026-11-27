@@ -117,6 +117,26 @@ impl<'a> Proto<'a> {
         Ok(buf)
     }
 
+    /// Sends a request and waits up to `timeout_ms` for the reply to this command; requires status 0.
+    fn request_ok(&self, cmd: u8, param: u8, data: &[u8], timeout_ms: u64) -> Result<[u8; 64]> {
+        self.write_body(&Self::body(cmd, param, data))?;
+        let start = std::time::Instant::now();
+        loop {
+            let left = timeout_ms.saturating_sub(start.elapsed().as_millis() as u64);
+            if left == 0 {
+                bail!("no reply to 0x{cmd:02x} within {timeout_ms} ms");
+            }
+            let mut buf = [0u8; 64];
+            let n = self.dev.read_timeout(&mut buf, left.max(1) as i32)?;
+            if n >= 6 && buf[0..2] == REPLY && buf[2] == cmd {
+                if buf[3] != 0 {
+                    bail!("keyboard refused 0x{cmd:02x} (status {})", buf[3]);
+                }
+                return Ok(buf);
+            }
+        }
+    }
+
     fn request(&self, cmd: u8, param: u8, data: &[u8]) -> Result<[u8; 64]> {
         self.write_body(&Self::body(cmd, param, data))?;
         self.read_reply()
@@ -244,39 +264,38 @@ impl<'a> Proto<'a> {
     // Framing is documented (matches REALFORCE CONNECT and happy-hacking-gnu byte-for-byte);
     // openhhkb has not itself performed a successful hardware flash. See firmware.rs.
 
+    /// E0: the application hands over to the updater (Bank 1) and resets; the device then re-enumerates.
     pub fn firmup_enter(&self) -> Result<()> {
-        self.request(CMD_FIRMUP_MODE, 0x00, &[])?;
+        self.request_ok(CMD_FIRMUP_MODE, 0x00, &[], 3000)?;
         Ok(())
     }
 
-    /// E1: size (LE32) + CRC (LE32), both over the firmware body (file after the 2 CRC bytes).
-    pub fn firmup_start(&self, size: u32, crc: u32) -> Result<()> {
+    /// E1: the container's size (LE32), its stored outer CRC (the file's first two bytes) and two zero
+    /// bytes, as the official tool sends it. The updater erases the application bank: allow 20 s.
+    pub fn firmup_start(&self, container_len: u32, outer_crc: [u8; 2]) -> Result<()> {
         let mut p = Vec::with_capacity(8);
-        p.extend_from_slice(&size.to_le_bytes());
-        p.extend_from_slice(&crc.to_le_bytes());
-        self.request(CMD_FIRMUP_START, 0x00, &p)?;
+        p.extend_from_slice(&container_len.to_le_bytes());
+        p.extend_from_slice(&outer_crc);
+        p.extend_from_slice(&[0, 0]);
+        self.request_ok(CMD_FIRMUP_START, 0x00, &p, 20_000)?;
         Ok(())
     }
 
-    /// E2: blockNo (LE16) + 57 payload bytes (zero-padded). Reply must echo blockNo.
+    /// E2: blockNo (LE16) + up to 57 payload bytes, exactly as many as there are (no padding).
     pub fn firmup_send(&self, block_no: u16, chunk: &[u8]) -> Result<()> {
         if chunk.len() > 57 {
             bail!("firmware block payload must be <= 57 bytes");
         }
-        let mut p = Vec::with_capacity(59);
+        let mut p = Vec::with_capacity(2 + chunk.len());
         p.extend_from_slice(&block_no.to_le_bytes());
         p.extend_from_slice(chunk);
-        p.resize(59, 0);
-        let reply = self.request(CMD_FIRMUP_SEND, 0x00, &p)?;
-        let echoed = u16::from_le_bytes([reply[6], reply[7]]);
-        if echoed != block_no {
-            bail!("firmware block {block_no} not acknowledged (device echoed {echoed})");
-        }
+        self.request_ok(CMD_FIRMUP_SEND, 0x00, &p, 5000)?;
         Ok(())
     }
 
+    /// E3: end; the updater verifies the image and restarts.
     pub fn firmup_end(&self) -> Result<()> {
-        self.request(CMD_FIRMUP_END, 0x00, &[])?;
+        self.request_ok(CMD_FIRMUP_END, 0x00, &[], 30_000)?;
         Ok(())
     }
 }
