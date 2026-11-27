@@ -48,8 +48,9 @@ Per the repo ground rule, writes are gated — but `remap` only prompts for the 
   official tool does: `E0` (the running application hands over to the updater), then it waits for
   the keyboard to come back as the updater, recognised by its serial number, and sends `E1` (the
   whole file's size, its stored outer CRC, two zero bytes), `E2` (everything after that CRC in
-  57-byte blocks, no padding) and `E3`, then waits for the keyboard to restart. Flashing can brick a
-  keyboard. It also enforces the model-ID match the official tool does (a wrong-model image is
+  57-byte blocks, no padding) and `E3`, then waits for the keyboard to restart. Verified on hardware
+  (2026-11-27, HHKB Professional HYBRID Type-S JIS): a Hybrid JIS image flashed from a keyboard running
+  dmk, through dmk's update channel, with no switch. Flashing can brick a keyboard. It also enforces the model-ID match the official tool does (a wrong-model image is
   refused).
 - A Hybrid running [dmk](https://github.com/aroum/dmk) with its PFU update channel (`HHKB_PFU_CHANNEL`)
   shows up as `cafe:4014` ("running dmk"): it answers `GET_KEYBOARD_INFO` and `E0`, so
