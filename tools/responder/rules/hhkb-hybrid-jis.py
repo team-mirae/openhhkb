@@ -182,34 +182,72 @@ def handoff(state, bare):
 
 
 def application(state, cmd, chunk, n, payload, bare):
-    """The A2.49 application (dispatcher 0x0801aa20)."""
-    if cmd == 0x01:  # NotifyApplicationState(0 = tool starting, 1 = done)
-        return [reply(0x01)]
+    """The A2.49 application (dispatcher 0x0801aa20). Argument checks and the commands 03, E4, E5 and D0 were
+    confirmed by running the real firmware in tools/hybrid-emu (2026-11-28)."""
+    if state.get("nrf_update") is not None:  # after E5: only the Bluetooth-firmware update is served
+        return nrf_update(state, cmd)
+    if cmd == 0x01:  # NotifyApplicationState(0 = tool starting, 1 = done): len 1 only, otherwise no reply
+        if n != 1:
+            return []
+        return [reply(0x01) if chunk == 0 else error(0x01)]
     if cmd == 0x02:  # GetKeyboardInformation
-        return [keyboard_info(state, 0)]
+        return [keyboard_info(state, 0) if bare else error(0x02)]
+    if cmd == 0x03:  # restore the factory keymaps of every profile (0x0801aad0), sleep back to 30 min
+        if not bare:
+            return [error(0x03)]
+        state.pop("keymap", None)
+        state["sleep"] = 30
+        return [reply(0x03)]
     if cmd == 0x04:  # ConfirmKeymap
-        return [reply(0x04)]
+        return [reply(0x04) if bare else error(0x04)]
     if cmd == 0x05:  # GetDipswInformation
-        return [dipsw_info(state)]
+        return [dipsw_info(state) if bare else error(0x05)]
     if cmd == 0x06:  # GetKeyboardMode
         return [reply(0x06, bytes([keyboard_mode(state)]))]
-    if cmd == 0x07:  # ResetDIPSW(mode), sent last when the tool applies a keymap (guess: no visible effect)
-        return [reply(0x07)]
+    if cmd == 0x07:  # ResetDIPSW(slot): stores the DIP state (SW2-SW6) at 0x08080500 + 4 * (slot != 0)
+        return [reply(0x07) if chunk == 0 and n == 1 else error(0x07)]
     if cmd == 0x08:  # ResetSleepSetting(minutes)
         if payload:
             state["sleep"] = payload[0]
         return [reply(0x08)]
     if cmd == 0x09:  # GetSleepSetting
-        return [reply(0x09, bytes([state["sleep"]]))]
+        return [reply(0x09, bytes([state["sleep"]])) if bare else error(0x09)]
     if cmd == 0x86:
         return [set_keymap(state, chunk, payload)]
-    if cmd == 0x87:  # GetKeymap(mode, fn): three chunks
+    if cmd == 0x87:  # GetKeymap(mode, fn): three chunks; chunk 0 and len 2 only
+        if chunk != 0 or n != 2:
+            return [error(0x87)]
+        if payload[0] & 0x0F == 3:  # there is no fourth profile: no reply at all
+            return []
         return get_keymap(state, payload)
     if cmd == 0xE0:
         return handoff(state, bare)
+    if cmd == 0xE4:  # restart: acks, sets 0x08081350 = 1 (update requested), resets; comes back as the application
+        if not bare:
+            return [error(0xE4)]
+        state["eeprom"]["update_requested"] = 1
+        restart(state)
+        return [reply(0xE4)]
+    if cmd == 0xE5:  # Bluetooth-firmware update start (len 8); then E6 blocks
+        if chunk != 0 or n != 8:
+            return [error(0xE5)]
+        state["nrf_update"] = 0
+        return [reply(0xE5)]
+    if cmd == 0xD0:  # bare: the application streams its own flash in 58-byte replies (not modelled: vendor code)
+        return [] if not bare else [unknown()]
     if cmd in (0xE1, 0xE2, 0xE3, 0xE6, 0xE7):  # the update itself goes to Bank 1: the application refuses it
         return [error(cmd)]
     return [unknown()]
+
+
+def nrf_update(state, cmd):
+    """After E5: E6 answers with its packet count (like the updater's E2); other commands get an error with their own
+    command byte (seen: 02). E7 and the nRF side are not modelled."""
+    if cmd == 0xE6:
+        count = state["nrf_update"]
+        state["nrf_update"] = count + 1
+        return [reply(0xE6, count.to_bytes(2, "little"))]
+    return [error(cmd)]
 
 
 def updater(state, cmd, chunk, n, payload, bare, data):

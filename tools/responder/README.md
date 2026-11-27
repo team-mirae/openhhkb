@@ -35,6 +35,17 @@ Current devices: `hhkb-hybrid-jis` (application and PFU's updater, as the real k
 updater, E1–E3 install and come back as the application; see `analysis/firmware/bank1-updater.md`), `hhkb-studio-jis` (connects; VIA-style), `realforce-x1p-jp-tkl`
 (early handshake; REALFORCE CONNECT uses the same framing).
 
+`hhkb-hybrid-jis-emu` answers with PFU's own firmware instead of hand-written rules: it runs `../hybrid-emu/` on a
+developer's dumps. Needs `unicorn` in the responder's Python and the dump paths in the environment:
+
+```
+HHKB_EMU_FLASH=flash-128k.bin HHKB_EMU_EEPROM=eeprom-6k.bin [HHKB_EMU_SAVE=after.bin] \
+    python3 tools/responder/responder.py hhkb-hybrid-jis-emu
+```
+
+(`HHKB_EMU_APP=<.hfb>` instead of `HHKB_EMU_FLASH` runs the application without Bank 1.) The plain rules are
+checked against the firmware with `../hybrid-emu/difftest.py`.
+
 ## Notes
 
 - Requires the VM set up as in `../vhhkb/README.md` (SIP off + AMFI relaxed, so the self-signed `vhhkb` can create
