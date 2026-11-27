@@ -12,8 +12,10 @@ Checks `AA AA`, then switches on the command byte. Two reply helpers:
 | `0x0801d5f8` | `55 55 <cmd> 00 00 …` (ok) |
 | `0x0801d590` | `55 55 <cmd> 01 00 …` (error) |
 
-- `E1`, `E2`, `E3` (update start/data/end), `E6`, `E7`: the application **always answers with the error reply**.
-  The update data is received by the Bank 1 updater, not by the application.
+- `E1`, `E2`, `E3` (update start/data/end), `E6`, `E7`: the application answers with the error reply. The update
+  data is received by the Bank 1 updater, not by the application. (Correction 2026-11-28, from running the
+  firmware: after `E5` with len 8 the application answers `E6`; it also has `03`, `E4` and `D0`. See
+  `hybrid-emulation.md`.)
 - Unknown command: error reply with command byte `0x99` (`55 55 99 01 00`).
 - `E0` is accepted only when chunk = 0 and len = 0. Otherwise it gets the error reply.
 
@@ -41,7 +43,7 @@ because it doesn't model the reset.
 
 | Range | Use |
 |---|---|
-| `0x08080000 + p·0x100` (`p` = profile 0–3) | Standard layer (128 B), Fn layer at `+0x80` |
+| `0x08080000 + p·0x100` (`p` = profile 0–2; `0x300` is the identity block, see `hybrid-emulation.md`) | Standard layer (128 B), Fn layer at `+0x80` |
 | `0x08081400 + p·0x100` | Shortcut maps (mode `0x10`): standard 128 B, Fn at `+0x80` |
 | `0x08080360`, `0x08080370`, `0x08081350` | Update/boot flags, above |
 | `0x08081000`–`0x0808120F` | Cleared as one block by a maintenance routine (`0x0801af24`). Likely factory calibration. |

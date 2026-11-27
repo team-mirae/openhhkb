@@ -11,7 +11,8 @@ USB stack). It runs whenever Bank 2 may not boot, and receives `E1`–`E3`.
 Same device descriptor, strings and vendor interface as the application: `04fe:0022`, bcdDevice `0x0001`,
 "PFU Limited" / "HHKB-Hybrid", no serial string, 3 interfaces (boot keyboard, multimedia, vendor `0xFF00/0x01`
 64 B). Differences: interface 0 reports HID country code **0** (the application: 15), and the multimedia report
-descriptor is `0x77` bytes (the application's: `0x8E`). A tool can tell them apart only by byte 62 of `0x02`.
+descriptor is `0x79` (121) bytes, not `0x77` (corrected 2026-11-28 by running Bank 1 in `tools/hybrid-emu`; the
+application's: `0x8E`). A tool can tell them apart only by byte 62 of `0x02`.
 
 ## Commands (dispatcher `0x800b3d8`)
 

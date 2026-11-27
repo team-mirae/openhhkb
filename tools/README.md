@@ -11,12 +11,15 @@ explicitly, with an on-screen backup, per the repo's ground rule.
 | [`responder/`](responder/) | Host-side driver for `vhhkb`: presents a device profile, logs every report, and answers with hot-reloaded per-device reply rules. |
 | [`passthrough/`](passthrough/) | Logging HID passthrough: an official tool in the VM talks to the **real** keyboard on the host, every report logged, with writes/firmware-flash blocked by default. |
 | [`fw-emu/`](fw-emu/) | Emulate the Hybrid's STM32L072 (Cortex-M0+) main MCU under Unicorn and run the firmware image, for tracing/analysis (no USB or Topre models — not a working keyboard). |
+| [`hybrid-emu/`](hybrid-emu/) | Full-system emulator of the Hybrid: PFU's own firmware (flash dump or official `.hfb`) on a developer's **EEPROM dump**, with USB, key matrix, nRF link and EEPROM writes modelled. Byte-exact against a real keyboard's EEPROM; also backs vhhkb (`responder/rules/hhkb-hybrid-jis-emu.py`). |
 | [`keymap/`](keymap/) | Read or write the Hybrid keymap over the vendor protocol (via `passthrough/hidbridge`), replicating the official tool's full per-profile apply sequence. `read` is safe; `set` is an explicit-OK config write. |
 
 Typical setups:
 
 - **Emulate a keyboard for an official tool** → `responder/` (which launches `vhhkb/` in the VM). Replies come from
   `responder/rules/<device>.py`.
+- **Let an official tool talk to the real firmware on a dumped EEPROM** → `responder/` with the
+  `hhkb-hybrid-jis-emu` profile (rules backed by `hybrid-emu/`).
 - **Proxy the real keyboard to a tool, read-only** → `passthrough/` (which also launches `vhhkb/`), with
   `hidbridge` opening the physical device on the host.
 - **Read or change the real keymap directly** → `keymap/` (drives the device through `passthrough/hidbridge`).
