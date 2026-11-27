@@ -32,7 +32,7 @@ table.)
 
 ### Play/Pause / Next / Prev are NOT reachable via the keymap
 
-The HID descriptor declares a *second* consumer report containing Play/Pause (`0xCD`), Prev (`0xB6`), Next (`0xB5`),
+The HID descriptor declares further consumer reports (in A2.49: report 3 and report 4) containing Play/Pause (`0xCD`), Prev (`0xB6`), Next (`0xB5`),
 Home, Mail, Calc and MediaSel — but **no keymap classifier feeds it**. A full scan of the firmware found exactly
 one classifier (the eight codes above); nothing sets the Play/Pause report byte from a keymap value. So a keymap
 remap **cannot** produce Play/Pause, Next or Prev on this firmware. The closest transport key available is **Stop**
@@ -59,7 +59,9 @@ Standard+Fn at `mode`, shortcut Standard+Fn at `mode|0x10` — then `0x08` (slee
 
 The same classifier also special-cases:
 
-- `0x00`–`0x09`, `0x10`–`0x12` — internal functions (Fn, layer, Bluetooth/DIP actions); not HID keyboard output.
+- `0x00` — in the Fn layer, falls through to the Standard-layer key (verified on hardware: Fn+LCtrl and Fn+RShift
+  are stored as `0x00` and type LCtrl/RShift). Fn+Q is `0x00` too; its Bluetooth function is fixed in firmware.
+- `0x01`–`0x09`, `0x10`–`0x12` — internal functions (Fn, layer, Bluetooth/DIP actions); not HID keyboard output.
   (We saw `0x01` = assignable Fn, `0x02` = fixed Fn in the captured keymap.)
 - `0xE0`–`0xE7` — standard HID modifiers (Ctrl/Shift/Alt/Gui, left/right).
 - `0x86`, `0x87` — JIS international keys (e.g. Ro `\_`).
@@ -70,5 +72,5 @@ Everything else in the standard keyboard range is passed straight into the keybo
 ## Verifying on hardware (optional, reversible)
 
 Write `0xED` to one key position with `0x86` SetKeymap (e.g. via `happy-hacking-gnu` or the writes-enabled
-passthrough), press it, and confirm the OS sees Play/Pause. Reversible by restoring the factory keymap. This is a
+passthrough), press it, and confirm the OS sees Brightness Up (consumer `0x6F`). Reversible by restoring the factory keymap. This is a
 config write to the real keyboard, so it needs explicit OK.

@@ -70,7 +70,8 @@ Per the repo ground rule, writes are gated — but `remap` only prompts for the 
 
 ## Status
 
-Verified read-only against a real HHKB Hybrid JIS (`list`, `firmware-info`, `export` to both
-formats, `load` dry-run of a real `.hks`, flash dry-run + wrong-model refusal). Device writes
-(`remap`/`load --confirm`) use the same sequence proven in `tools/keymap/`. Firmware flash is
-implemented but unproven on hardware.
+Verified against a real HHKB Hybrid JIS: `list`, `firmware-info`, `export` to both formats, `load` dry-run of
+a real `.hks`, flash dry-run and wrong-model refusal; `load --confirm` (all 69 positions on both layers of the
+active profile, read back correctly, 2026-11-27); `firmware-flash` from dmk's PFU channel (E0, updater found by
+serial, E1–E3, restart; 2026-11-27). `firmware-flash` checks only the outer CRC and the model ID: a file with a
+wrong inner CRC or a non-genuine nRF section passes and then leaves the keyboard in its updater at E3.

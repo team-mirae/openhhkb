@@ -26,7 +26,7 @@ in the git-ignored `firmware/` directory and are only used as test fixtures.
 | Host test suite (`test/`) | done — replays captures, round-trips keymaps, reassembles the vendor image |
 | STM32F0 target build (startup, linker, image) | built, but **wrong MCU** (real part is STM32L072) — `make fw` is blocked; L0 port: TODO |
 | Core verified on a Cortex-M0 (QEMU) | done — `make qemu` runs the core under `qemu-system-arm` (M0 code also runs on the L072's M0+) |
-| STM32F0 USB FS device stack + HID | written + builds; descriptors validated vs our scan. **Wrong MCU** (L0 RCC/USB clocking differs) and **NOT hardware-tested** |
+| STM32F0 USB FS device stack + HID | written + builds; descriptors follow our A2.48-era scan and do **not** match stock A2.49 (verified on hardware: interface 0 country code 15, multimedia descriptor 142 B, endpoints `0x81`/`0x82`/`0x83` IN and `0x04` OUT all at bInterval 1, iInterface 5/6, bmAttributes `0xA0`, 100 mA). **Wrong MCU** (L0 RCC/USB clocking differs) and **NOT hardware-tested** |
 | Matrix scanning (so it can type) | not required for recovery — the ASDF→HHKB marker shows in the tool's keymap view without typing |
 | `.hfb` header checksum (so the stock bootloader accepts our image) | outer + inner CRC known (`analysis/firmware/hfb-checksum.md`); `pack_hfb.py` does not write the inner CRC yet |
 | Studio (different MCU + `MAIN` container + boot-mode) | not started |

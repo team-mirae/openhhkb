@@ -29,9 +29,9 @@ section is still binary-only. Confirm against the physical board before trusting
 | Main MCU | **STM32L072RBT6** — Cortex-**M0+**, LQFP64, 128 KB flash, 20 KB RAM, 6 KB data EEPROM at `0x08080000`, crystalless USB FS (HSI48 + CRS) | board silkscreen (photo above); dmk |
 | Bluetooth | separate **nRF52832** module. JIS board (MD1): **Kaga FEI EC2832** (FCC ID `2AGNFEC2832`). dmk's docs name Taiyo Yuden **EYSHCNZWZ** (possibly the ANSI boards) | photo; dmk `docs/en/backup-restore.md` |
 | Debug / test points | CN6 footprint + pads labelled `GND` / `TX1` / `RX1` on the JIS board. STM32 SWD pads (on the Classic beside CN3: `GND NRST VCC` / `SWCLK SWDIO`) not yet located on the JIS Hybrid | photo; dmk `docs/en/install.md` |
-| Flash map | Bank 1 `0x08000000`–`0x0800FFFF` = PFU updater/bootloader (implements the `E1/E2/E3` receiver, talks to the nRF52832 over SPI); Bank 2 `0x08010000`–`0x0801FFFF` = application | dmk (ANSI Hybrid, hardware-verified; JIS untested) |
+| Flash map | Bank 1 `0x08000000`–`0x0800FFFF` = PFU updater/bootloader (implements the `E1/E2/E3` receiver, talks to the nRF52832 over SPI); Bank 2 `0x08010000`–`0x0801FFFF` = application | dmk; verified on the JIS Hybrid too (PD-KB820WS A8): Bank 1 receives E1–E3, SW6 recovery works |
 | Bank 2 boot flag | EEPROM byte `0x08080360` = `0x01` (Hybrid). Factory EC thresholds at `0x08081000`–`0x080813FF` | dmk; both addresses appear as literals in the A2.49 image |
-| Recovery | ROM DFU (STM32 system bootloader, `0483:df11`) by shorting the right-hand pads of R6 and R85 while plugging USB (BOOT0 high) | dmk (not tried here) |
+| Recovery | ROM DFU (STM32 system bootloader, `0483:df11`) by shorting the right-hand pads of R6 and R85 while plugging USB (BOOT0 high). Verified on a PD-KB820WS A8: R85 is an empty footprint; RDP level 0, so flash and EEPROM are readable; the ROM bootloader advertises 192 KB but only 128 KB exists | dmk; verified on hardware |
 | EC matrix | dual 4051 muxes, ADC on PA1, DIP switches PA3–PA7 + PC4 (SW6), LEDs PA8/PA9 | dmk `keyboards/hhkb/config.h` |
 
 `.hfb` layout (dmk, and re-checked here against both vendor images): see `hfb-checksum.md`.
@@ -53,8 +53,8 @@ Kept for the record. The **Core**, **Family**, **Initial SP → 16 KB part** and
 | Image trailer | `"AHJX01\n" <ver4>` | model id + version; tool logs `appliableKeyboard: AHJX01` |
 
 Flash map (inferred): `0x08000000`–`0x0800FFFF` bootloader (64 KB), `0x08010000`–`0x0801FFFF` application (64 KB).
-The bootloader implements the `E1/E2/E3` receiver. (Correction 2026-11-26: the app does not jump to it on `0xE0`. It writes EEPROM flags and resets; see `e0-handoff.md`. The update
-needs no USB re-enumeration — see captures/).
+The bootloader implements the `E1/E2/E3` receiver. (Correction 2026-11-26: the app does not jump to it on `0xE0`. It writes EEPROM flags and resets; see `e0-handoff.md`. The keyboard
+re-enumerates as the Bank 1 updater, with the same IDs and serial, and again after E3: verified on hardware).
 (This flash map and the bootloader role were right; dmk confirms them.)
 
 ## HHKB Studio (PD-ID100 / PD-ID120) — `MAIN` container `.bin`
@@ -92,5 +92,5 @@ needs interface hot-swap to capture its update).
 2. ~~Derive the `.hfb` header checksum (first 2 bytes)~~ — done (`hfb-checksum.md`): outer CRC at `[0:2]`, inner
    CRC over the STM32 payload at `[2:4]`. The bootloader also checks the nRF section and the Bank 2 metadata.
 3. Studio: parse `MAIN` container + boot-mode protocol.
-4. No firmware read-back tested here yet. A hardware recovery path exists (ROM DFU via R6/R85, SWD — see above,
-   from dmk), but it has not been tried on a Hybrid here; a wrong image can still brick a keyboard.
+4. Read-back works through ROM DFU via R6/R85 (verified on a JIS Hybrid, see above). SWD is untried. Writing
+   flash that way is a different matter: a wrong image can still brick a keyboard.

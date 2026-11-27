@@ -46,7 +46,7 @@ because it doesn't model the reset.
 | `0x08080000 + p·0x100` (`p` = profile 0–2; `0x300` is the identity block, see `hybrid-emulation.md`) | Standard layer (128 B), Fn layer at `+0x80` |
 | `0x08081400 + p·0x100` | Shortcut maps (mode `0x10`): standard 128 B, Fn at `+0x80` |
 | `0x08080360`, `0x08080370`, `0x08081350` | Update/boot flags, above |
-| `0x08081000`–`0x0808120F` | Cleared as one block by a maintenance routine (`0x0801af24`). Likely factory calibration. |
+| `0x08081000`–`0x0808120F` | Cleared as one block by a maintenance routine (`0x0801af24`). Factory calibration (confirmed on hardware): per-key rest level at `+0x000`, actuation point above rest at `+0x100`. |
 
 ## Matrix map
 

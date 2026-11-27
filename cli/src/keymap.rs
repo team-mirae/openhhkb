@@ -17,7 +17,7 @@ use crate::cli::Format;
 pub fn is_action_code(code: u8) -> bool {
     matches!(
         code,
-        0x00..=0x03            // no-key / Fn / fixed-Fn / layer
+        0x00..=0x03            // 0x00: Fn layer falls through to Standard / Fn / fixed-Fn / layer
         | 0x66 | 0x78          // Power, Stop (routed to the consumer report)
         | 0xE8..=0xED          // Vol-, Vol+, Mute, Eject, Bright-, Bright+
         | 0xAA | 0xC7 | 0xD0   // undecoded internal codes

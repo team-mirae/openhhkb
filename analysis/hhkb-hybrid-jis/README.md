@@ -16,7 +16,9 @@ reports, control requests or descriptor requests were sent to the keyboard.**
 
 Not captured (macOS does not cache these in the registry; getting them would mean opening the device):
 endpoint descriptors (addresses, wMaxPacketSize, bInterval), the raw configuration descriptor, and power attributes.
-The registry only gives `bNumEndpoints` per interface.
+The registry only gives `bNumEndpoints` per interface. Read from the device later (A2.49, verified on hardware):
+interface 0 country code 15; endpoints `0x81`, `0x82`, `0x83` IN and `0x04` OUT, all bInterval 1 ms; iInterface
+5 = "keyboard", 6 = "Multi-Media"; bmAttributes `0xA0` (remote wakeup), 100 mA.
 
 ## Device
 
@@ -38,7 +40,7 @@ The registry only gives `bNumEndpoints` per interface.
 | If | Name (iInterface) | EPs | Report descriptor (decoded) | Interpretation |
 |---|---|---|---|---|
 | 0 | `keyboard` | 1 | Boot keyboard (subclass 1, protocol 1). 8 modifier bits, 1 reserved byte, 5 LED out bits + 3 pad, 6 keycodes (0x00–0xFF). 8 B in, 1 B out | Standard **boot keyboard** (6KRO) |
-| 1 | `Multi-Media` | 1 | **Report ID 1** — Consumer, 8 bits: Play/Pause `CD`, Stop `B7`, Prev `B6`, Next `B5`, Mute `E2`, Vol− `EA`, Vol+ `E9`, Eject `B8`. **Report ID 2** — Keyboard: 1 const byte + **232-bit bitmap** of usages 0x00–0xE7. **Report ID 3** — Consumer, 6 bits: AC Home `223`, AL Email `18A`, AL Calculator `192`, AL Consumer Control Config `183`, AL Local Machine Browser `194`, AC Bookmarks `22A` + 2 pad bits. Max input 31 B | Media keys + **NKRO keyboard** report + app-launch keys |
+| 1 | `Multi-Media` | 1 | **Report ID 1** — Consumer, 8 bits: Play/Pause `CD`, Stop `B7`, Prev `B6`, Next `B5`, Mute `E2`, Vol− `EA`, Vol+ `E9`, Eject `B8`. **Report ID 2** — Keyboard: 1 const byte + 232 one-bit fields for usages 0x00–0xE7, declared as an array (see below; unused by stock on macOS). **Report ID 3** — Consumer, 6 bits: AC Home `223`, AL Email `18A`, AL Calculator `192`, AL Consumer Control Config `183`, AL Local Machine Browser `194`, AC Bookmarks `22A` + 2 pad bits. Max input 31 B | Media keys + a declared NKRO report (never carries keys on macOS) + app-launch keys |
 | 2 | *(none)* | 2 | Usage Page **0xFF00**, Usage **0x01**; input usage 0x02, output usage 0x03; **64** × 8-bit each way, no report ID | **Vendor channel.** Most likely path for the official HHKB Professional Keymap Tool |
 
 ### Raw report descriptors (hex)
@@ -59,8 +61,14 @@ input2  06 00 ff 09 01 a1 01 09 02 15 00 26 ff 00 75 08 95 40 81 02 09 03 15 00 
 Descriptor oddities (harmless, but fingerprints of the firmware's HID code):
 - `input1` starts each top-level collection with a redundant `Usage Page (Generic Desktop)` immediately
   overridden by `Usage Page (Consumer)`.
-- The NKRO bitmap in report ID 2 is declared `Input (Data, Array)` (`81 00`) with 1-bit fields, where a bitmap
-  is normally `Input (Data, Variable)` (`81 02`). macOS accepts it.
+- Report ID 2 is declared `Input (Data, Array)` (`81 00`): 232 one-bit fields with logical 0–1, not a bitmap
+  (`Input (Data, Variable)`, `81 02`). macOS accepts the descriptor but reads each set bit as usage 0x01
+  (ErrorRollOver), so a bitmap sent through it drops every key (verified on hardware). Stock A2.49 never sends
+  keys on report 2 on macOS: it types through the 6-key boot report on interface 0, and a 7th key evicts the
+  oldest (verified on hardware).
+- These descriptors were captured while the unit ran **A2.48**. A2.49's multimedia descriptor is 142 B, not 121
+  (`analysis/firmware/hybrid-emulation.md`): report 1 = Bright+, Bright−, Power, Stop, Mute, Vol+, Vol−, Eject;
+  report 3 = Home, Email, Calculator, Config, Browser, Bookmarks, Play/Pause, Prev (8 bits); report 4 = Next.
 
 ## Comparison with HHKB Studio (JIS)
 
@@ -68,7 +76,7 @@ Descriptor oddities (harmless, but fingerprints of the firmware's HID code):
 |---|---|---|
 | PID | `0x0015` | `0x0022` |
 | bcdDevice | `2.11` | `0x0001` |
-| Interfaces | 5 (kbd, raw HID, mouse, extrakey, console) | 3 (kbd, multimedia + NKRO, vendor) |
+| Interfaces | 5 (kbd, raw HID, mouse, extrakey, console) | 3 (kbd, multimedia + declared NKRO, vendor) |
 | Vendor channel | `0xFF60/0x61`, 32 B (**QMK RAW_HID**) | `0xFF00/0x01`, 64 B (generic vendor template) |
 | Debug console | `0xFF31/0x74` (QMK CONSOLE) | none |
 | Country code | 0 | 15 (Japan) |

@@ -1,8 +1,9 @@
 //! `.hfb` firmware parsing/verification and the gated flash routine.
 //!
 //! `.hfb` = `[CRC-16 LE, 2 bytes] + body`, CRC-16 (reflected, poly 0x8408, init 0xFFFF) over the
-//! body. The body ends with a model-ID footer `AH?X01\n` + version. The device and the official
-//! tool both verify the CRC; the tool also refuses a wrong model-ID. See
+//! body. The body ends with a model-ID footer `AH?X01\n` + version. The official tool verifies this
+//! outer CRC and refuses a wrong model-ID; the device checks only the inner CRC (`[2:4]`, over Bank 2) and the
+//! nRF section at E3, and stays in its updater if they fail. See
 //! `analysis/firmware/hfb-checksum.md` and `analysis/firmware/hybrid-keycodes.md`.
 
 use anyhow::{bail, Result};
@@ -138,7 +139,7 @@ Re-run with --confirm only if you are certain.",
 /// Send the container to a device that is already running its updater (after E0): E1-E3.
 ///
 /// The framing is the one the official tool sends: E1 carries the whole file's size and its stored outer
-/// CRC; E2 sends everything after that CRC in 57-byte blocks. The device verifies both CRCs itself.
+/// CRC; E2 sends everything after that CRC in 57-byte blocks. The device checks the inner CRC (and the nRF section) at E3; it never sees the outer one.
 pub fn send_to_updater(proto: &Proto, bytes: &[u8], mut progress: impl FnMut(usize, usize)) -> Result<()> {
     let body = &bytes[2..];
     proto.firmup_start(bytes.len() as u32, [bytes[0], bytes[1]])?;

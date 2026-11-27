@@ -160,7 +160,6 @@ about 67 s.
 > comes back with the same IDs and serial (byte 62 of `0x02` = 1), and E3 resets it into the new application.
 > The virtual device here didn't model the reset; it now does (`analysis/firmware/bank1-updater.md`).
 
-After E3 the tool sent nothing more and showed "Writing is complete". The user reports that the real HHKB Hybrid
-behaved the same: no restart or reconnect. So the update runs without USB re-enumeration: either the application
-firmware programs flash itself, or the bootloader keeps the same USB identity. `E0` is acked like any other command,
-and nothing visible happens on the bus. The responder now reports the uploaded version on the next GetKeyboardInformation.
+After E3 the tool sent nothing more and showed "Writing is complete". The virtual device did not model the
+reset at the time; on hardware E0 and E3 each re-enumerate the keyboard (see the correction above). The responder
+reports the uploaded version on the next GetKeyboardInformation.

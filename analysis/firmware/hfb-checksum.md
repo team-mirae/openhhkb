@@ -1,8 +1,9 @@
 # `.hfb` firmware checksum (CRC-16) — verified
 
 The first 2 bytes of an `.hfb` file are a **CRC-16** over the rest of the file. The official keymap tool
-(and the on-device bootloader) reject an image whose CRC does not match, so a custom `.hfb` must carry a
-correct CRC to load.
+rejects a file whose outer CRC is wrong, so a custom `.hfb` must carry a correct one to load. The device never
+checks the outer CRC: at E3, Bank 1 checks the inner CRC over Bank 2 (and, with the nRF section, the nRF's own
+check). On a mismatch the keyboard stays in the updater until a good file is installed.
 
 ## Algorithm
 
@@ -39,7 +40,7 @@ A2.49 image with one payload byte changed, differing only in the 2-byte CRC head
 | File | CRC header | Tool result |
 |---|---|---|
 | `…_badcrc.hfb` | original `0x4124` (stored as bytes `24 41`, little-endian; now wrong) | **rejected**: "This firmware data cannot be applied to this model." (`…-badcrc-rejected.png`) |
-| `…_goodcrc.hfb` | `0x0095`, computed by our algorithm | **accepted**: shows "Updated firmware version : A2.49", enables "Write to HHKB" (`…-goodcrc-accepted.png`) |
+| `…_goodcrc.hfb` | `0x9500` (stored as bytes `00 95`), computed by our algorithm | **accepted**: shows "Updated firmware version : A2.49", enables "Write to HHKB" (`…-goodcrc-accepted.png`) |
 
 The payloads are identical; only the CRC differs. The tool accepting a CRC that **only our algorithm produced**
 confirms both the algorithm and that the CRC is the integrity gate (no signature/encryption). Evidence

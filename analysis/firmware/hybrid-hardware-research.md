@@ -59,7 +59,7 @@ Inferred from an FCC-ID lead, **weaker** than the MCU evidence.
   whether the Hybrid shares this is unconfirmed.
 - `.hfb` container: 2-byte **CRC-16** header (reflected, poly `0x8408`, over `file[2:]`) — this part **is** verified
   (`hfb-checksum.md`). Plain unencrypted ARM image; `AHJX01` model-ID + version footer.
-- *Update 2026-11-26 (from dmk, hardware-verified on ANSI Hybrid; JIS untested):* Bank 1 `0x08000000`–`0x0800FFFF`
+- *Update 2026-11-26 (from dmk, hardware-verified on the ANSI Hybrid, and since then on the JIS Hybrid: Bank 1 receives E1–E3, SW6 recovery works):* Bank 1 `0x08000000`–`0x0800FFFF`
   is the PFU updater/bootloader, Bank 2 `0x08010000`–`0x0801FFFF` the application; the Bank 2 boot flag is EEPROM
   byte `0x08080360` = `0x01`; factory EC thresholds live at `0x08081000`–`0x080813FF`. The `UPDATEBOOT_*`
   backup-bank question above is not settled by this.
