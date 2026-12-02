@@ -223,7 +223,7 @@
   |   |     "IOUserClientEntitlements" = No
   |   |     "IOUserClientMessageAppSuspended" = Yes
   |   |     "IOUserClientDefaultLocking" = Yes
-  |   |     "IOUserClientCreator" = "pid 1038, BadaIME"
+  |   |     "IOUserClientCreator" = "pid 1038, <input method>"
   |   |     "DebugState" = {"ClientSeized"=Yes,"ClientOptions"=0,"Privileged"=No,"SetReportErrCnt"=0,"SetReportCnt"=0,"GetReportErrCnt"=0,"MaxEnqueueReportSize"=8192,"ClientOpened"=Yes,"ClientSuspended"=No,"GetReportCnt"=0,"EventQueueMap"=({"entrySize"=0,"QueueSize"=16384,"status"=16392,"EnqueueErrorCount"=0,"head"=0,"UsagePercentHist"={"100"=0,"60"=0,"50"=0,"0"=0,"40"=0,"30"=0,"90"=0,"20"=0,"80"=0,"10"=0,"70"=0},"tail"=0,"numEntries"=0})}
   |   |   }
   |   |   
@@ -433,7 +433,7 @@
   |   |     "IOUserClientEntitlements" = No
   |   |     "IOUserClientMessageAppSuspended" = Yes
   |   |     "IOUserClientDefaultLocking" = Yes
-  |   |     "IOUserClientCreator" = "pid 1038, BadaIME"
+  |   |     "IOUserClientCreator" = "pid 1038, <input method>"
   |   |     "DebugState" = {"ClientSeized"=Yes,"ClientOptions"=0,"Privileged"=No,"SetReportErrCnt"=0,"SetReportCnt"=0,"GetReportErrCnt"=0,"MaxEnqueueReportSize"=8192,"ClientOpened"=Yes,"ClientSuspended"=No,"GetReportCnt"=0,"EventQueueMap"=({"entrySize"=0,"QueueSize"=16384,"status"=16392,"EnqueueErrorCount"=0,"head"=0,"UsagePercentHist"={"100"=0,"60"=0,"50"=0,"0"=0,"40"=0,"30"=0,"90"=0,"20"=0,"80"=0,"10"=0,"70"=0},"tail"=0,"numEntries"=0})}
   |   |   }
   |   |   

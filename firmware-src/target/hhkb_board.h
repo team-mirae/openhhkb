@@ -13,11 +13,15 @@ void board_usb_send(uint8_t iface, const uint8_t *data, uint16_t len);
 /* Called by the board layer when an output report arrives from the host. */
 void app_on_output_report(uint8_t iface, const uint8_t *data, uint16_t len);
 
-/* HID keyboard report (interface 0) once matrix scanning exists. TODO: blocked on
- * the Topre capacitive sense details (GPIO matrix) — needs the physical board. */
+/* HID keyboard report (interface 0) once matrix scanning exists. TODO: the Topre electrostatic-capacitive
+ * matrix is read through analog sensing (row strobes, column multiplexers, op-amp and the ADC), not as a
+ * GPIO switch matrix. */
 void board_keyboard_send(const uint8_t *report8);
 
-/* Jump to the resident vendor bootloader at 0x08000000 (handles the firmware update). */
+/* Hand over to PFU's updater in Bank 1 (0x08000000), which receives E1-E3. On the real board this is what
+ * stock A2.49's E0 handler does: write the data-EEPROM words 0x08080360 = 0, 0x08080370 = 0 and
+ * 0x08081350 = 1, then a system reset; Bank 1 then stays in its updater. (The STM32F0 implementation in
+ * flash_stm32f0.c jumps to Bank 1 instead, which is not that.) */
 void board_enter_bootloader(void);
 
 /* Self-flash primitives (currently STM32F0 -- wrong MCU, real part is STM32L072), used only if we ever

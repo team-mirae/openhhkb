@@ -45,8 +45,13 @@ def rewrite_reply(data):
     return data, False
 
 # vendor command guard (REALFORCE/HHKB protocol): block writes by default
-FIRMWARE_CMDS = {0xE0, 0xE1, 0xE2, 0xE3}
-WRITE_CMDS = {0xC2, 0xC8}  # romWrite / romWrite2
+# E0-E3: application -> updater handoff and the update itself; on the HHKB Hybrid also E4 (restart with the
+# update-request word set in data EEPROM) and E5-E7 (Bluetooth module firmware update).
+FIRMWARE_CMDS = {0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7}
+WRITE_CMDS = {0xC2, 0xC8}  # romWrite / romWrite2 (Realforce)
+# HHKB Hybrid (04fe:0022) config writes: 03 restore factory keymaps, 04 ConfirmKeymap, 07 ResetDIPSW (stores the
+# DIP state), 08 ResetSleepSetting, 86 SetKeymap.
+HHKB_WRITE_CMDS = {0x03, 0x04, 0x07, 0x08, 0x86}
 
 
 def ssh_base():
@@ -63,6 +68,7 @@ def main():
     profile = json.loads((ROOT / "tools/responder/profiles" / f"{device}.json").read_text())
     vid = int(profile["vid"], 16)
     pid = int(profile["pid"], 16)
+    write_cmds = WRITE_CMDS | (HHKB_WRITE_CMDS if (vid, pid) == (0x04FE, 0x0022) else set())
     capdir = ROOT / "analysis" / device / "captures"
     capdir.mkdir(parents=True, exist_ok=True)
     logpath = capdir / f"{dt.datetime.now():%Y%m%d-%H%M%S}-passthrough.jsonl"
@@ -127,7 +133,7 @@ def main():
                 data = bytes.fromhex(f[4])
                 cmd_id = data[2] if len(data) > 2 else -1
                 blocked = (cmd_id in FIRMWARE_CMDS and not ALLOW_FIRMWARE) or \
-                          (cmd_id in WRITE_CMDS and not ALLOW_WRITES)
+                          (cmd_id in write_cmds and not ALLOW_WRITES)
                 if blocked:
                     kind = "firmware" if cmd_id in FIRMWARE_CMDS else "write"
                     record("out-BLOCKED", data, note=f"{kind} cmd {cmd_id:#04x} not sent to real device")

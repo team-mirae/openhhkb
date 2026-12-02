@@ -35,7 +35,7 @@ pub enum Command {
         /// Which layer to change.
         #[arg(long, value_enum)]
         layer: Layer,
-        /// Key position, 0-127 (P = 44; index 0 = bottom-right, 69 = top-left Esc).
+        /// Key position, 0-127 (P = 44; 69 = top-left Esc down to 1 = bottom-right →; 0 and 70-127 unused).
         #[arg(long)]
         position: u8,
         /// New keymap byte, decimal or 0x-hex (e.g. 0x0b = H, 0x78 = Stop).

@@ -41,14 +41,20 @@ static uint8_t *reply_hdr(uint8_t *r, uint8_t cmd, uint8_t chunk, uint8_t len) {
     return r + 6;
 }
 
+/* Error reply: "55 55 <cmd> 01 00 00". */
+static void reply_err(uint8_t *r, uint8_t cmd) {
+    reply_hdr(r, cmd, 0x00, 0x00);
+    r[3] = 0x01;
+}
+
 static const uint8_t *layer_for(const hhkb_device_t *d, uint8_t mode, uint8_t fn) {
-    if (mode == 0x10)
+    if (mode & 0x10) /* shortcut layers: mode | 0x10 */
         return fn ? d->keymap.shortcut_fn : d->keymap.shortcut_standard;
     return fn ? d->keymap.fn : d->keymap.standard;
 }
 
 static uint8_t *layer_ptr(hhkb_device_t *d, uint8_t mode, uint8_t fn) {
-    if (mode == 0x10)
+    if (mode & 0x10) /* shortcut layers: mode | 0x10 */
         return fn ? d->keymap.shortcut_fn : d->keymap.shortcut_standard;
     return fn ? d->keymap.fn : d->keymap.standard;
 }
@@ -57,17 +63,20 @@ static uint8_t *layer_ptr(hhkb_device_t *d, uint8_t mode, uint8_t fn) {
 
 void hhkb_device_init(hhkb_device_t *d) {
     memset(d, 0, sizeof(*d));
-    /* Identity matches the PD-KB820BS (JIS) we captured, so the JIS keymap tool accepts us. */
+    /* Identity matches a PD-KB820BS (JIS) rev A7, so the JIS keymap tool accepts us. */
     kstrncpy(d->type_number, "PD-KB820BS", sizeof(d->type_number));
-    kstrncpy(d->revision, "A", sizeof(d->revision));
+    kstrncpy(d->revision, "A7", sizeof(d->revision));
     kstrncpy(d->serial, "OPENHHKB0000001", sizeof(d->serial));
     /* Report an old app version (A2.00) so a current keymap tool offers an update. */
     d->app_version[0] = 0x0A; /* 'A' */
     d->app_version[1] = 0x02;
     d->app_version[2] = 0x00;
     d->app_version[3] = 0x00;
-    d->boot_version[0] = 0x0A;
-    d->boot_version[1] = 0x01;
+    /* Boot (Bank 1 updater) version B2.26, as found on real units. */
+    d->boot_version[0] = 0x0B; /* 'B' */
+    d->boot_version[1] = 0x02;
+    d->boot_version[2] = 0x02;
+    d->boot_version[3] = 0x06;
     d->keyboard_mode = 0x00;
     d->sleep_setting = 0x00;
     memcpy(d->keymap.standard, hhkb_default_standard, HHKB_KEYMAP_LEN);
@@ -103,7 +112,7 @@ int hhkb_handle_report(hhkb_device_t *d, const uint8_t *req, size_t req_len, uin
     }
     case HHKB_CMD_GET_INFO: {
         uint8_t *r = reply_slot(replies, 0);
-        reply_hdr(r, cmd, 0x00, 0x38);
+        reply_hdr(r, cmd, 0x00, 0x39); /* 57 bytes: up to and including byte 62 */
         memcpy(r + 6, d->type_number, 20);
         memcpy(r + 26, d->revision, 4);
         memcpy(r + 30, d->serial, 16);
@@ -167,6 +176,10 @@ int hhkb_handle_report(hhkb_device_t *d, const uint8_t *req, size_t req_len, uin
         return 1;
     }
     case HHKB_CMD_FW_MODE: {
+        if (chunk != 0 || len != 0) { /* stock accepts only the bare request */
+            reply_err(reply_slot(replies, 0), cmd);
+            return 1;
+        }
         reply_hdr(reply_slot(replies, 0), cmd, 0x00, 0x00);
         if (d->enter_bootloader) {
             d->enter_bootloader(d->fw_ctx); /* does not return on target */
@@ -180,6 +193,7 @@ int hhkb_handle_report(hhkb_device_t *d, const uint8_t *req, size_t req_len, uin
         d->fw_size = (uint32_t)payload[0] | (payload[1] << 8) | (payload[2] << 16) |
                      ((uint32_t)payload[3] << 24);
         d->fw_received = 0;
+        d->fw_blocks = 0;
         d->fw_active = 1;
         /* payload = size(4) + the .hfb's first 2 bytes; those 2 bytes are file[0:2]. */
         if (d->fw_sink && len >= 6)
@@ -198,8 +212,11 @@ int hhkb_handle_report(hhkb_device_t *d, const uint8_t *req, size_t req_len, uin
         }
         uint8_t *r = reply_slot(replies, 0);
         uint8_t *p = reply_hdr(r, cmd, 0x00, 0x02);
-        p[0] = payload[0]; /* echo block number (tool accepted any value) */
-        p[1] = payload[1];
+        /* PFU's updater answers with its own packet count from 0 (LE16), not the host's block number; the two
+         * agree when the host sends in order. */
+        p[0] = (uint8_t)(d->fw_blocks & 0xFF);
+        p[1] = (uint8_t)(d->fw_blocks >> 8);
+        d->fw_blocks++;
         return 1;
     }
     case HHKB_CMD_FW_END: {
@@ -209,7 +226,8 @@ int hhkb_handle_report(hhkb_device_t *d, const uint8_t *req, size_t req_len, uin
         reply_hdr(reply_slot(replies, 0), cmd, 0x00, 0x00);
         return 1;
     }
-    default:
-        return 0;
+    default: /* unknown command: stock answers 55 55 99 01 00 */
+        reply_err(reply_slot(replies, 0), 0x99);
+        return 1;
     }
 }

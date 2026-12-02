@@ -23,7 +23,8 @@ Usage:
     hhkb_keymap.py <hidbridge> read
     hhkb_keymap.py <hidbridge> set <layer:std|fn> <pos:0-127> <value>   # value e.g. 0x78
 
-Key positions: index 0 = bottom-right, 69 = top-left Esc, decreasing left-to-right per row.
+Key positions: 69 = top-left Esc down to 1 = bottom-right (Right arrow), decreasing left-to-right per row;
+0 and 70..127 are unused.
 P = 44. See analysis/hhkb-hybrid-jis/ for the full decode.
 """
 import subprocess, sys

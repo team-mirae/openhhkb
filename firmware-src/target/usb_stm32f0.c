@@ -4,14 +4,16 @@
 /* STM32F0 USB full-speed device driver for the openhhkb Hybrid firmware.
  *
  * Implements board_usb_init() / board_usb_send() and the standard enumeration + HID class
- * handling, serving the generated descriptors. Interface 2's OUT endpoint (the 0xFF00/0x01
- * vendor channel) feeds app_on_output_report(); board_usb_send() replies on its IN endpoint.
+ * handling, serving the generated descriptors. Interface 2's OUT endpoint 0x04 (the 0xFF00/0x01
+ * vendor channel) feeds app_on_output_report(); board_usb_send() replies on its IN endpoint 0x83.
  *
  * !!! NOT YET TESTED ON HARDWARE. There is no STM32F0 USB model in QEMU and no board here, so
  * this compiles and follows RM0091 but has not been enumerated. Do not flash expecting it to
  * work untested. Clock assumes STM32F072 HSI48 + CRS (crystalless). An F070 needs an HSE path.
  * (The real part, STM32L072, is also crystalless via HSI48 + CRS, but its RCC layout differs: HSI48 is
- * enabled in RCC_CRRCR and routed via CCIPR, not RCC_CR2/CFGR3. Needs an L0 port.)
+ * enabled in RCC_CRRCR and routed via CCIPR, not RCC_CR2/CFGR3; the HSI48 reference buffer must be on
+ * (SYSCFG_CFGR3.ENREF_HSI48); APB1ENR is at RCC + 0x38, not + 0x1C. The USB block itself (0x40005C00,
+ * PMA at 0x40006000, BCDR.DPPU) is the same IP. Needs an L0 port.)
  */
 #include "hhkb_board.h"
 #include "usb_descriptors.h"
@@ -83,7 +85,7 @@ static inline void ep_clear_ctr_tx(uint8_t ep) {
 }
 
 /* ---- packet memory (BTABLE + per-EP buffers) -------------------------------
- * BTABLE at PMA offset 0; 4 endpoints * 8 bytes. Buffers after it. PMA is 16-bit words. */
+ * BTABLE at PMA offset 0; 5 endpoints (0-4) * 8 bytes. Buffers after it. PMA is 16-bit words. */
 #define BTABLE_OFF 0
 #define PMA16(byte_off) USB_PMA[(byte_off) / 2]
 #define EP_TXADDR(e) PMA16(BTABLE_OFF + (e) * 8 + 0)
@@ -97,7 +99,7 @@ static inline void ep_clear_ctr_tx(uint8_t ep) {
 #define PMA_EP1_TX 0xC0
 #define PMA_EP2_TX 0x100
 #define PMA_EP3_TX 0x140
-#define PMA_EP3_RX 0x180
+#define PMA_EP4_RX 0x180
 
 static void pma_write(uint16_t off, const uint8_t *src, uint16_t len) {
     for (uint16_t i = 0; i < len; i += 2) {
@@ -167,9 +169,14 @@ static void handle_setup(void) {
             else if (type == 2) ep0_send(usb_config_desc, sizeof(usb_config_desc), wLength);
             else if (type == 3) {
                 uint8_t idx = wValue & 0xFF;
-                const uint8_t *p = idx == 0 ? usb_string0 : idx == 1 ? usb_string1 : usb_string2;
-                uint16_t l = p[0];
-                ep0_send(p, l, wLength);
+                const uint8_t *p = idx == 0   ? usb_string0
+                                   : idx == 1 ? usb_string1
+                                   : idx == 2 ? usb_string2
+                                   : idx == 5 ? usb_string5
+                                   : idx == 6 ? usb_string6
+                                              : 0;
+                if (p) ep0_send(p, p[0], wLength);
+                else ep_set_stat_tx(0, STAT_STALL); /* no serial string (iSerialNumber 0), no index 3/4 */
             } else if (type == 0x22) { /* HID report descriptor, wIndex = interface */
                 uint16_t l;
                 const uint8_t *p = report_for(wIndex & 0xFF, &l);
@@ -226,7 +233,7 @@ static void setup_endpoints(void) {
     USB_EPR(0) = EP_TYPE_CONTROL | 0;
     ep_set_stat_rx(0, STAT_VALID);
     ep_set_stat_tx(0, STAT_NAK);
-    /* EP1 IN keyboard, EP2 IN multimedia, EP3 IN+OUT vendor (interrupt) */
+    /* EP1 IN keyboard, EP2 IN multimedia, EP3 IN + EP4 OUT vendor (interrupt), as stock A2.49 */
     EP_TXADDR(1) = PMA_EP1_TX;
     USB_EPR(1) = EP_TYPE_INTERRUPT | 1;
     ep_set_stat_tx(1, STAT_NAK);
@@ -234,11 +241,12 @@ static void setup_endpoints(void) {
     USB_EPR(2) = EP_TYPE_INTERRUPT | 2;
     ep_set_stat_tx(2, STAT_NAK);
     EP_TXADDR(3) = PMA_EP3_TX;
-    EP_RXADDR(3) = PMA_EP3_RX;
-    EP_RXCOUNT(3) = (1u << 15) | (1u << 10);
     USB_EPR(3) = EP_TYPE_INTERRUPT | 3;
-    ep_set_stat_rx(3, STAT_VALID);
     ep_set_stat_tx(3, STAT_NAK);
+    EP_RXADDR(4) = PMA_EP4_RX;
+    EP_RXCOUNT(4) = (1u << 15) | (1u << 10);
+    USB_EPR(4) = EP_TYPE_INTERRUPT | 4;
+    ep_set_stat_rx(4, STAT_VALID);
     USB_DADDR = (1u << 7) | 0; /* enable, address 0 */
 }
 
@@ -272,13 +280,13 @@ void USB_IRQHandler(void) {
         } else {
             if (epr & EP_CTR_RX) {
                 ep_clear_ctr_rx(ep);
-                if (ep == 3) {
-                    uint16_t cnt = EP_RXCOUNT(3) & 0x3FF;
+                if (ep == 4) {
+                    uint16_t cnt = EP_RXCOUNT(4) & 0x3FF;
                     uint8_t buf[64];
                     if (cnt > 64) cnt = 64;
-                    pma_read(PMA_EP3_RX, buf, cnt);
+                    pma_read(PMA_EP4_RX, buf, cnt);
                     app_on_output_report(2, buf, cnt);
-                    ep_set_stat_rx(3, STAT_VALID);
+                    ep_set_stat_rx(4, STAT_VALID);
                 }
             }
             if (USB_EPR(ep) & EP_CTR_TX) {

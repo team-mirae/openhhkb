@@ -100,9 +100,10 @@ Requests start `AA AA <cmd>`, replies start `55 55 <cmd>`. Observed literals:
 | `0xE0` | `commandE0FirmupModeChange` | `aa aa e0 00 00 00` | `55 55 e0 00 00 00` |
 | `0xE1`–`0xE3` | firmware start / send / end | `aa aa e1 00 08`, `aa aa e2 00`, `aa aa e3` | `55 55 e1/e2/e3 …` |
 
-Reading of the layout (to be confirmed): byte 3 is a chunk marker (`0x40|1`, `0x80|2`, `0xC0|3` = first/middle/last
-of 3) and byte 4 a payload length. A keymap read returns 58 + 58 + 12 = **128 bytes** in three chunks. Byte 4 of a
-reply looks like the data length (`0x0c` for DIP switches, `0x01` for mode).
+Reading of the layout (since confirmed by captures and a real keyboard): in a request, byte 3 is a chunk marker
+(`0x40|1`, `0x80|2`, `0xC0|3` = first/middle/last of 3) and byte 4 a payload length. A reply carries a status byte
+first: `55 55 <cmd> <status> <chunk> <len>`, so the data length is byte 5 (`0x0c` for DIP switches, `0x01` for
+mode). A keymap read returns 58 + 58 + 12 = **128 bytes** in three chunks.
 
 ## What this means for the emulator
 

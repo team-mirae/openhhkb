@@ -59,22 +59,22 @@ impl Info {
                 String::new()
             }
         };
-        // Version fields are binary (e.g. 0a 02 04 09), not ASCII: render as trimmed hex.
-        let v = |a: usize, b: usize| -> String {
-            if d.len() < b {
+        // Version fields are binary, 4 bytes each, printed "%X%x.%x%x" like the official tool:
+        // 0A 02 04 09 -> "A2.49" (application), 0B 02 02 06 -> "B2.26" (Bank 1 updater).
+        let v = |a: usize| -> String {
+            if d.len() < a + 4 {
                 return String::new();
             }
-            let bytes = &d[a..b];
-            let end = bytes.iter().rposition(|&x| x != 0).map_or(0, |p| p + 1);
-            bytes[..end].iter().map(|x| format!("{x:02x}")).collect()
+            crate::firmware::format_version(&d[a..a + 4])
         };
-        // Field layout per happy-hacking-gnu's hhkb_info struct.
+        // Field layout per happy-hacking-gnu's hhkb_info struct (offsets into the payload, i.e. reply byte - 6;
+        // the reply's len byte is 0x39).
         Info {
             type_number: g(0, 20),
             revision: g(20, 24),
             serial: g(24, 40),
-            app_version: v(40, 48),
-            boot_version: v(48, 56),
+            app_version: v(40),
+            boot_version: v(48),
             running_firmware: if d.len() > 56 { d[56] } else { 0 },
             raw_hex: d.iter().map(|b| format!("{b:02x}")).collect(),
         }
@@ -261,10 +261,13 @@ impl<'a> Proto<'a> {
     }
 
     // --- firmware update (E0-E3) --------------------------------------------
-    // Framing is documented (matches REALFORCE CONNECT and happy-hacking-gnu byte-for-byte);
-    // openhhkb has not itself performed a successful hardware flash. See firmware.rs.
+    // Framing matches the official tool, REALFORCE CONNECT and happy-hacking-gnu byte for byte; a full
+    // E0-E3 install with this code has been verified on hardware. See firmware.rs.
 
     /// E0: the application hands over to the updater (Bank 1) and resets; the device then re-enumerates.
+    /// Stock A2.49 accepts only the bare request (chunk 0, len 0): it writes three data-EEPROM words
+    /// (0x08080360 = 0, 0x08080370 = 0, 0x08081350 = 1), acks and resets; PFU's updater comes back under the
+    /// same VID:PID and serial, with byte 62 of the 0x02 reply = 1.
     pub fn firmup_enter(&self) -> Result<()> {
         self.request_ok(CMD_FIRMUP_MODE, 0x00, &[], 3000)?;
         Ok(())
@@ -293,7 +296,8 @@ impl<'a> Proto<'a> {
         Ok(())
     }
 
-    /// E3: end; the updater verifies the image and restarts.
+    /// E3: end; the updater checks the inner (Bank 2) CRC and, after the nRF section, restarts into the new
+    /// application. On a CRC mismatch it answers status 1 and stays in the updater.
     pub fn firmup_end(&self) -> Result<()> {
         self.request_ok(CMD_FIRMUP_END, 0x00, &[], 30_000)?;
         Ok(())

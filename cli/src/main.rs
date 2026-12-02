@@ -104,7 +104,7 @@ fn cmd_firmware_info(api: &HidApi, device: &str) -> Result<()> {
     println!("boot firmware   : {}", info.boot_version);
     println!(
         "running bank    : {}",
-        if info.running_firmware == 0 { "app (primary)" } else { "boot (backup)" }
+        if info.running_firmware == 0 { "application (Bank 2)" } else { "PFU's updater (Bank 1)" }
     );
     println!("keyboard mode   : {:#04x}", proto.keyboard_mode()?);
     println!("raw info        : {}", info.raw_hex);
@@ -230,13 +230,14 @@ fn cmd_firmware_flash(api: &HidApi, device: &str, input: &std::path::Path, confi
 
     let plan = firmware::plan_flash(&bytes, &info.type_number, confirm)?;
     println!(
-        "firmware {}  model-id {}  version {}  size {} B  CRC {:#06x} ({})",
+        "firmware {}  model-id {}  version {}  size {} B  CRC {:#06x} ({})  inner CRC {}",
         input.display(),
         plan.hfb.model_id,
         plan.hfb.version,
-        plan.hfb.size_body,
+        bytes.len(),
         plan.hfb.stored_crc,
         if plan.hfb.crc_ok() { "ok" } else { "MISMATCH" },
+        if plan.hfb.inner_crc_ok() { "ok" } else { "MISMATCH" },
     );
     println!("device   {}  current app {}", info.type_number, info.app_version);
 

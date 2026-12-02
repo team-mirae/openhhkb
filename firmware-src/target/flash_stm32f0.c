@@ -61,7 +61,11 @@ int board_flash_write(uint32_t addr, const uint8_t *data, uint32_t len) {
     return 0;
 }
 
-/* Hand control to the vendor bootloader (which owns the firmware-update protocol). */
+/* Hand control to Bank 1 (PFU's updater, which owns E1-E3).
+ * NOT what the real keyboard does: stock A2.49's E0 handler (0x0801ace6) writes the data-EEPROM words
+ * 0x08080360 = 0 (Bank 2 boot flag), 0x08080370 = 0 (CRC tag) and 0x08081350 = 1 (update request), then
+ * resets. Bank 1 decides at reset from those words; a bare jump leaves them set, so Bank 1 would start the
+ * application again. An L0 port must do the EEPROM writes (FLASH_PEKEYR unlock) and a system reset. */
 void board_enter_bootloader(void) {
     __asm volatile("cpsid i");
     uint32_t sp = *(volatile uint32_t *)(BOOTLOADER_BASE);

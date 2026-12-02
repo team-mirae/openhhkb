@@ -59,7 +59,7 @@ int test_main(void) {
     uint8_t req[64] = {0xAA, 0xAA, 0x02, 0x00, 0x00};
     uint8_t rep[HHKB_MAX_REPLIES * HHKB_REPORT_LEN];
     int n = hhkb_handle_report(&dev, req, 64, rep);
-    int ok = (n == 1 && rep[0] == 0x55 && rep[1] == 0x55 && rep[2] == 0x02 && rep[5] == 0x38 &&
+    int ok = (n == 1 && rep[0] == 0x55 && rep[1] == 0x55 && rep[2] == 0x02 && rep[5] == 0x39 &&
               rep[6] == 'P' && rep[7] == 'D');
     check(ok, "GetKeyboardInformation reply");
 

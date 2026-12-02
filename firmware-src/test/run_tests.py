@@ -86,6 +86,10 @@ def test_replay(core):
             continue
         for got_hex, want in zip(replies, served):
             got = bytes.fromhex(got_hex)
+            if cmd == 0x02 and want[:6] == bytes([0x55, 0x55, 0x02, 0, 0, 0x38]):
+                # These captures were served by an early virtual device that answered 0x02 with len 0x38; the
+                # real firmware (application and updater) answers 0x39, and the tool accepts it. See test [7].
+                want = want[:5] + bytes([0x39]) + want[6:]
             if got[:6] != want[:6]:
                 mismatch += 1
                 fails.append(f"cmd {cmd:#04x}: header {got[:6].hex()} != {want[:6].hex()}")
@@ -178,6 +182,69 @@ def test_descriptors():
     check(ok, "HID wDescriptorLength matches each report descriptor")
 
 
+def test_stock_replies(core):
+    print("[7] replies the stock firmware gives")
+    core.reset()
+
+    def one(req):
+        rep = core.handle(bytes(req).hex().ljust(RLEN * 2, "0"))
+        return [bytes.fromhex(r) for r in rep]
+
+    r = one([0xAA, 0xAA, 0x02, 0, 0])
+    check(len(r) == 1 and r[0][:6] == bytes([0x55, 0x55, 0x02, 0, 0, 0x39]), "0x02 reply header 55 55 02 00 00 39")
+    check(r[0][46:50] == bytes([0x0A, 0x02, 0x00, 0x00]) and r[0][54] == 0x0B and r[0][62] == 0,
+          "0x02: app version at 46, boot version ('B') at 54, running state 0 at 62")
+    r = one([0xAA, 0xAA, 0x55, 0, 0])
+    check(len(r) == 1 and r[0][:6] == bytes([0x55, 0x55, 0x99, 1, 0, 0]), "unknown command -> 55 55 99 01 00")
+    r = one([0xAA, 0xAA, 0xE0, 0, 1, 0])
+    check(len(r) == 1 and r[0][:4] == bytes([0x55, 0x55, 0xE0, 1]), "E0 with a payload is refused")
+    # The official tool writes the shortcut layers of the active profile as mode | 0x10 (0x11 for profile 1):
+    # they must not land in the keymap.
+    std = b"".join(bytes.fromhex(x)[6:6 + l] for x, l in
+                   zip(core.handle(bytes([0xAA, 0xAA, 0x87, 0, 2, 0x01, 0]).hex().ljust(RLEN * 2, "0")), (58, 58, 12)))
+    zeros = bytes(128)
+    for c in (bytes([0xAA, 0xAA, 0x86, 0x41, 0x3B, 0x11, 0x00]) + zeros[0:57],
+              bytes([0xAA, 0xAA, 0x86, 0x82, 0x3B]) + zeros[57:116], bytes([0xAA, 0xAA, 0x86, 0xC3, 0x0C]) + zeros[116:]):
+        one(c)
+    after = b"".join(bytes.fromhex(x)[6:6 + l] for x, l in
+                     zip(core.handle(bytes([0xAA, 0xAA, 0x87, 0, 2, 0x01, 0]).hex().ljust(RLEN * 2, "0")), (58, 58, 12)))
+    check(after == std, "SetKeymap to mode 0x11 (shortcut layer) leaves the keymap alone")
+    # E2 replies carry the updater's packet count from 0, whatever block number the host sends.
+    core.reset()
+    one([0xAA, 0xAA, 0xE0, 0, 0])
+    one([0xAA, 0xAA, 0xE1, 0, 8, 0x10, 0, 0, 0, 0x12, 0x34, 0, 0])
+    r1 = one([0xAA, 0xAA, 0xE2, 0, 3, 0x05, 0x00, 0xFF])
+    r2 = one([0xAA, 0xAA, 0xE2, 0, 3, 0x07, 0x00, 0xFF])
+    check(r1[0][6:8] == bytes([0, 0]) and r2[0][6:8] == bytes([1, 0]), "E2 reply = packet count (0, 1)")
+
+
+def test_config_descriptor():
+    print("[8] configuration descriptor as stock A2.49 serves it")
+    import re
+    hdr = (ROOT / "firmware-src/src/usb_descriptors.h").read_text()
+    cfg = bytes(int(x) for x in re.search(r"usb_config_desc\[\d+\] = \{([0-9,]+)\}", hdr).group(1).split(","))
+    i, itf, eps, istr, country = 9, None, [], {}, {}
+    while i < len(cfg):
+        blen, btype = cfg[i], cfg[i + 1]
+        if btype == 0x04:
+            itf = cfg[i + 2]
+            istr[itf] = cfg[i + 8]
+        elif btype == 0x21:
+            country[itf] = cfg[i + 4]
+        elif btype == 0x05:
+            eps.append((cfg[i + 2], cfg[i + 4] | cfg[i + 5] << 8, cfg[i + 6]))
+        i += blen
+    check(cfg[7] == 0xA0 and cfg[8] == 50, "bmAttributes 0xA0 (remote wakeup), 100 mA")
+    check(country == {0: 15, 1: 0, 2: 0}, "HID country code 15 (Japan) on interface 0 only")
+    check(istr == {0: 5, 1: 6, 2: 0}, "iInterface 5 (keyboard), 6 (Multi-Media), 0")
+    check(eps == [(0x81, 8, 1), (0x82, 32, 1), (0x83, 64, 1), (0x04, 64, 1)],
+          "endpoints 0x81/8, 0x82/32, 0x83/64 IN, 0x04/64 OUT, all 1 ms")
+    for idx, text in ((5, "keyboard"), (6, "Multi-Media")):
+        m = re.search(rf"usb_string{idx}\[\d+\] = \{{([0-9,]+)\}}", hdr)
+        got = bytes(int(x) for x in m.group(1).split(",")) if m else b""
+        check(got[2:].decode("utf-16-le", "replace") == text, f"string {idx} = {text!r}")
+
+
 def test_crc(core):
     print("[6] .hfb CRC-16 matches vendor images (C implementation)")
     fw = ROOT / "firmware"
@@ -201,6 +268,8 @@ def main():
     test_default(core)
     test_firmware(core)
     test_descriptors()
+    test_stock_replies(core)
+    test_config_descriptor()
     test_crc(core)
     print()
     if fails:

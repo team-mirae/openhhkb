@@ -1,7 +1,7 @@
 # Hybrid A2.49 / B2.26 under emulation: what the real firmware does (2026-11-28)
 
 PFU's firmware was run in `tools/hybrid-emu` on the dumps of a PD-KB820WS rev A8 (JIS, A2.49 / B2.26, from
-`dmk-eeprom/dumps/`, read 2026-11-27). Everything below was observed by executing the vendor code; static reading
+a ROM DFU read, 2026-11-27). Everything below was observed by executing the vendor code; static reading
 was used only to find where to look. Nothing was sent to a keyboard. No vendor bytes are reproduced here.
 
 **Validation.** From the original EEPROM, the official apply sequence for `all-changed.json` plus one power cycle
@@ -22,7 +22,7 @@ of another unit replays with identical replies except for that unit's own data (
 | `0x500 + 4·s` | DIP snapshot, SW2–SW6 in bits 1–5 (SW1 not stored), slot s = 0/1. `07 <x>` writes slot `x ≠ 0` with the current switches; the tool sends `07 <mode>` (`07 01` captured from the real keyboard). At boot the snapshot is compared with the switches: on a mismatch the active profile's keymaps are reset to defaults (both layers), `0x1500` and `0x900`–`0xAFF` are cleared, and the snapshot is rewritten. So **changing DIP switches resets the active profile's keymap**. |
 | `0x520` | Sleep setting, minutes (`09`/`08`). |
 | `0x1000` | T0 per key (s16, `col·8+row`). Written only by the calibration routine (`0x0801b474`); **not read by the scan**. |
-| `0x1100` | T1 per key, copied to RAM at boot. **A key is down when its reading exceeds T1 and up again below T1 − 50**, whatever the rest level (checked by moving the modelled rest level from 50 to 900). This contradicts the `dmk-eeprom` note "presses at reading > T0+T1". |
+| `0x1100` | T1 per key, copied to RAM at boot. **A key is down when its reading exceeds T1 and up again below T1 − 50**, whatever the rest level (checked by moving the modelled rest level from 50 to 900). This contradicts an earlier static-reading note, "presses at reading > T0+T1". |
 | `0x1200` | Calibration valid (1). Part of Bank 1's boot decision. |
 | `0x1330` / `0x1338` | Boot / app version reported by `02` (written by Bank 1 / the application). |
 | `0x1350` | Update requested: set by E0 **and E4**. |

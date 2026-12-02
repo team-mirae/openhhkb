@@ -8,7 +8,8 @@
  *
  * Framing (interface 2, 64-byte reports, report id 0):
  *   request  AA AA <cmd> <chunk> <len> <payload...>
- *   reply    55 55 <cmd> <status> <chunk> <len> <payload...>
+ *   reply    55 55 <cmd> <status> <chunk> <len> <payload...>   status 0 = ok, 1 = error
+ * An unknown command is answered 55 55 99 01 00, as by the stock firmware.
  */
 #ifndef HHKB_PROTO_H
 #define HHKB_PROTO_H
@@ -47,10 +48,10 @@ typedef struct {
 
 typedef struct {
     char type_number[20]; /* e.g. "PD-KB820BS" */
-    char revision[4];     /* "A" */
+    char revision[4];     /* e.g. "A7" */
     char serial[16];
     uint8_t app_version[4];  /* prints "%X%x.%x%x": 0A 02 04 09 -> "A2.49" */
-    uint8_t boot_version[4];
+    uint8_t boot_version[4]; /* 0B 02 02 06 -> "B2.26" */
     uint8_t keyboard_mode; /* command06 */
     uint8_t dipsw[12];     /* command05 */
     uint8_t sleep_setting; /* command09 */
@@ -65,6 +66,7 @@ typedef struct {
     uint8_t fw_active;
     uint32_t fw_size;      /* from FW_START */
     uint32_t fw_received;  /* bytes stored so far */
+    uint16_t fw_blocks;    /* E2 packets received since E1 (the updater's reply counter) */
     /* flash sink: target writes to real flash; host test just counts/captures. */
     void (*fw_sink)(void *ctx, uint32_t off, const uint8_t *data, uint16_t len);
     void (*fw_commit)(void *ctx); /* FW_END: verify + activate */

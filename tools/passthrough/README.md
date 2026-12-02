@@ -19,7 +19,7 @@ and returns a synthetic ack instead of sending them to the device:
 
 | Env | Effect |
 |---|---|
-| (default) | config writes (`0xC2`/`0xC8`) and firmware-flash (`0xE0`–`0xE3`) are **blocked** |
+| (default) | config writes (Realforce `0xC2`/`0xC8`; on the HHKB Hybrid `0x03`, `0x04`, `0x07`, `0x08`, `0x86`) and firmware commands (`0xE0`–`0xE7`) are **blocked** |
 | `PASSTHROUGH_ALLOW_WRITES=1` | also forward config writes to the real keyboard |
 | `PASSTHROUGH_ALLOW_FIRMWARE=1` | also forward firmware-flash commands — **DANGER: real flash** |
 | `FAKE_OLD_VERSION=1` | rewrite the `0x02` get-info reply to report an older firmware (re-enables a tool's update menu) |

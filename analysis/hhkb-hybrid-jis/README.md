@@ -17,8 +17,9 @@ reports, control requests or descriptor requests were sent to the keyboard.**
 Not captured (macOS does not cache these in the registry; getting them would mean opening the device):
 endpoint descriptors (addresses, wMaxPacketSize, bInterval), the raw configuration descriptor, and power attributes.
 The registry only gives `bNumEndpoints` per interface. Read from the device later (A2.49, verified on hardware):
-interface 0 country code 15; endpoints `0x81`, `0x82`, `0x83` IN and `0x04` OUT, all bInterval 1 ms; iInterface
-5 = "keyboard", 6 = "Multi-Media"; bmAttributes `0xA0` (remote wakeup), 100 mA.
+interface 0 country code 15; endpoints `0x81` (8 B), `0x82` (32 B), `0x83` (64 B) IN and `0x04` (64 B) OUT, all
+interrupt, bInterval 1 ms; iInterface 5 = "keyboard", 6 = "Multi-Media"; configuration descriptor 91 bytes;
+bmAttributes `0xA0` (bus powered, remote wakeup), 100 mA.
 
 ## Device
 
@@ -109,7 +110,7 @@ likely runs Topre's firmware/USB stack, and its vendor protocol may match REALFO
 | Client | Before | After |
 |---|---|---|
 | Karabiner-Core-Service | opened, the device seized | **not opened** |
-| BadaIME, Discord, Discord Helper | opened, `ClientSeized=Yes` (locked out by Karabiner's seize) | opened, `ClientSeized=No` |
+| an input method, Discord, Discord Helper | opened, `ClientSeized=Yes` (locked out by Karabiner's seize) | opened, `ClientSeized=No` |
 
 So with Karabiner on, it took the Hybrid exclusively and other apps only saw Karabiner's virtual keyboard. That
 matters later: an exclusive seize can also stop the official keymap tool or our own tooling from opening the device.
@@ -117,8 +118,8 @@ Keep Karabiner off for this keyboard during protocol work.
 
 ## Next steps (proposed, not done)
 
-1. Get endpoint descriptors without sending anything new, e.g. on Linux from sysfs (`descriptors` file), as done for
-   the Studio.
+1. ~~Get endpoint descriptors without sending anything new, e.g. on Linux from sysfs (`descriptors` file), as done for
+   the Studio.~~ Done (A2.49, see "Files" above).
 2. Static look at the HHKB Professional Keymap Tool (handoff step A) for `0xFF00` / PID `0x0022` and command bytes.
 3. Passive listen on interface 2 IN reports (opening the device read-only, sending nothing).
 4. Capture the official tool's traffic on interface 2 while it only reads the keymap, or emulate the device as

@@ -8,8 +8,7 @@ section is still binary-only. Confirm against the physical board before trusting
 
 > **Correction (2026-11-26): the main MCU is an STM32L072RBT6 (STM32L0, Cortex-M0+), not STM32F0.**
 > The silkscreen on a PD-KB820WS (HHKB Pro Hybrid Type-S JIS, rev A8, board Topre 39-AHJX-0121) reads
-> **STM32L072RBT6** — public teardown photo:
-> [`hhkb-hardware` teardown repo → `hhkb-professional-hybrid-type-s-jis/images/closeup-28.jpg`](https://github.com/team-mirae/hhkb-hardware/blob/main/hhkb-professional-hybrid-type-s-jis/images/closeup-28.jpg).
+> **STM32L072RBT6** (teardown photo, 2026-11-26).
 > The same part is used by [aroum/dmk](https://github.com/aroum/dmk) (MIT), an open firmware for the Classic and
 > Hybrid that is hardware-verified on the ANSI Hybrid (`keyboards/hhkb/config.h`, `docs/en/*.md`).
 >
@@ -30,7 +29,7 @@ section is still binary-only. Confirm against the physical board before trusting
 | Bluetooth | separate **nRF52832** module. JIS board (MD1): **Kaga FEI EC2832** (FCC ID `2AGNFEC2832`). dmk's docs name Taiyo Yuden **EYSHCNZWZ** (possibly the ANSI boards) | photo; dmk `docs/en/backup-restore.md` |
 | Debug / test points | CN6 footprint + pads labelled `GND` / `TX1` / `RX1` on the JIS board. STM32 SWD pads (on the Classic beside CN3: `GND NRST VCC` / `SWCLK SWDIO`) not yet located on the JIS Hybrid | photo; dmk `docs/en/install.md` |
 | Flash map | Bank 1 `0x08000000`–`0x0800FFFF` = PFU updater/bootloader (implements the `E1/E2/E3` receiver, talks to the nRF52832 over SPI); Bank 2 `0x08010000`–`0x0801FFFF` = application | dmk; verified on the JIS Hybrid too (PD-KB820WS A8): Bank 1 receives E1–E3, SW6 recovery works |
-| Bank 2 boot flag | EEPROM byte `0x08080360` = `0x01` (Hybrid). Factory EC thresholds at `0x08081000`–`0x080813FF` | dmk; both addresses appear as literals in the A2.49 image |
+| Bank 2 boot flag | EEPROM byte `0x08080360` = `0x01` (Hybrid). Factory EC calibration: three tables of 128 × int16 at `0x08081000`, `0x08081100`, `0x08081200`, valid marker `0xAAAA` at `0x08081310`; `0x08081330`/`0x08081338`/`0x08081350` are the boot version, app version and update-request word, not calibration (dmk gave `0x08081000`–`0x080813FF` as one block) | dmk; both addresses appear as literals in the A2.49 image; table layout from a ROM DFU EEPROM dump |
 | Recovery | ROM DFU (STM32 system bootloader, `0483:df11`) by shorting the right-hand pads of R6 and R85 while plugging USB (BOOT0 high). Verified on a PD-KB820WS A8: R85 is an empty footprint; RDP level 0, so flash and EEPROM are readable; the ROM bootloader advertises 192 KB but only 128 KB exists | dmk; verified on hardware |
 | EC matrix | dual 4051 muxes, ADC on PA1, DIP switches PA3–PA7 + PC4 (SW6), LEDs PA8/PA9 | dmk `keyboards/hhkb/config.h` |
 
@@ -50,7 +49,7 @@ Kept for the record. The **Core**, **Family**, **Initial SP → 16 KB part** and
 | Initial SP | `0x200024F0` (820), `0x200024E8` (800) | needs ≥ ~10 KB RAM → 16 KB part |
 | Likely part | **STM32F070CB or STM32F072CB** | 128 KB flash, 16 KB RAM, USB FS. F072 = crystalless USB |
 | Header (first 2 B of .hfb) | `24 41` (820), checksum-like | sent in the `E1` FirmupStart packet, not part of the image |
-| Image trailer | `"AHJX01\n" <ver4>` | model id + version; tool logs `appliableKeyboard: AHJX01` |
+| Image trailer | `"AHJX01" <ver4>` | model id + version; tool logs `appliableKeyboard: AHJX01`. (Corrected: there is no `\n`; the `0a` that reads as one is the version's first byte, `0a 02 04 09` = A2.49) |
 
 Flash map (inferred): `0x08000000`–`0x0800FFFF` bootloader (64 KB), `0x08010000`–`0x0801FFFF` application (64 KB).
 The bootloader implements the `E1/E2/E3` receiver. (Correction 2026-11-26: the app does not jump to it on `0xE0`. It writes EEPROM flags and resets; see `e0-handoff.md`. The keyboard

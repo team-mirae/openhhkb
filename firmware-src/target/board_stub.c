@@ -2,7 +2,7 @@
  * (see analysis/firmware/hardware-id.md). This file targets STM32F0 and is wrong for the real board.
  * Do not flash anything built from it. */
 /* Placeholder board layer so the firmware image links and is structurally valid.
- * TODO: replace with the real STM32F0 USB FS device stack (3 HID interfaces from our
+ * TODO: replace with a USB FS device stack for the real MCU (STM32L072; 3 HID interfaces from our
  * captured descriptors) and the Topre matrix scanner. These stubs do nothing. */
 #include "hhkb_board.h"
 

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Generate USB descriptors for the Hybrid firmware from the captured HID report descriptors.
 
-Device identity and the three HID interfaces come from analysis/hhkb-hybrid-jis/ (our own scan).
-Endpoint numbers are our choice (EP1 IN keyboard, EP2 IN multimedia, EP3 IN/OUT vendor).
+Device identity and the three HID report descriptors come from analysis/hhkb-hybrid-jis/ (our own scan).
+The configuration descriptor follows what stock A2.49 serves, read from a real keyboard (verified on hardware):
+interface 0 HID country code 15 (Japan), endpoints 0x81 (8 B), 0x82 (32 B), 0x83 IN and 0x04 OUT (64 B), every
+bInterval 1 ms, iInterface 5 = "keyboard" and 6 = "Multi-Media", bmAttributes 0xA0, 100 mA.
+input1.bin is A2.48's multimedia report descriptor (121 B); A2.49 serves a 142-byte one (reports 1-4), which
+is not reproduced here.
 Emits src/usb_descriptors.h (byte arrays + a few offsets the driver needs).
 """
 import pathlib
@@ -25,22 +29,22 @@ device = [
 ]
 
 # ---- HID interface + endpoint builders ----
-def hid_iface(num, subclass, protocol, report_len, eps):
+def hid_iface(num, subclass, protocol, report_len, eps, istr=0, country=0):
     # interface(9) + HID(9) + endpoints
-    iface = [9, 0x04, num, 0, len(eps), 0x03, subclass, protocol, 0]
-    hid = [9, 0x21, *u16(0x0111), 0, 1, 0x22, *u16(report_len)]
+    iface = [9, 0x04, num, 0, len(eps), 0x03, subclass, protocol, istr]
+    hid = [9, 0x21, *u16(0x0111), country, 1, 0x22, *u16(report_len)]
     epd = []
     for addr, size, interval in eps:
         epd += [7, 0x05, addr, 0x03, *u16(size), interval]
     return iface + hid + epd
 
 
-# IF0 boot keyboard: subclass 1 (boot), protocol 1 (keyboard), EP1 IN
-if0 = hid_iface(0, 1, 1, len(rd[0]), [(0x81, 8, 10)])
-# IF1 multimedia + NKRO: subclass 0 protocol 0, EP2 IN (max input report 31 -> 32B EP)
-if1 = hid_iface(1, 0, 0, len(rd[1]), [(0x82, 32, 10)])
-# IF2 vendor 0xFF00/0x01: EP3 IN + EP3 OUT, 64B
-if2 = hid_iface(2, 0, 0, len(rd[2]), [(0x83, 64, 1), (0x03, 64, 1)])
+# IF0 boot keyboard: subclass 1 (boot), protocol 1 (keyboard), EP1 IN, string 5, country code 15 (Japan)
+if0 = hid_iface(0, 1, 1, len(rd[0]), [(0x81, 8, 1)], istr=5, country=15)
+# IF1 multimedia + NKRO: subclass 0 protocol 0, EP2 IN (max input report 31 -> 32B EP), string 6
+if1 = hid_iface(1, 0, 0, len(rd[1]), [(0x82, 32, 1)], istr=6)
+# IF2 vendor 0xFF00/0x01: EP3 IN + EP4 OUT, 64B
+if2 = hid_iface(2, 0, 0, len(rd[2]), [(0x83, 64, 1), (0x04, 64, 1)])
 
 body = if0 + if1 + if2
 total = 9 + len(body)
@@ -54,6 +58,8 @@ def strdesc(s):
 str0 = [4, 0x03, 0x09, 0x04]  # LANGID en-US
 str1 = strdesc("PFU Limited")
 str2 = strdesc("HHKB-Hybrid")
+str5 = strdesc("keyboard")
+str6 = strdesc("Multi-Media")
 
 
 def carr(name, data):
@@ -68,6 +74,8 @@ txt.append(carr("usb_config_desc", config))
 txt.append(carr("usb_string0", str0))
 txt.append(carr("usb_string1", str1))
 txt.append(carr("usb_string2", str2))
+txt.append(carr("usb_string5", str5))
+txt.append(carr("usb_string6", str6))
 txt.append(carr("hid_report0", list(rd[0])))
 txt.append(carr("hid_report1", list(rd[1])))
 txt.append(carr("hid_report2", list(rd[2])))

@@ -10,7 +10,7 @@
 >   possibly for the ANSI boards; both are nRF52832 modules.) The separate-radio-MCU picture holds.
 > - CN6 footprint + pads labelled `GND` / `TX1` / `RX1`.
 >
-> Photo: [`hhkb-hardware` teardown repo → `hhkb-professional-hybrid-type-s-jis/images/closeup-28.jpg`](https://github.com/team-mirae/hhkb-hardware/blob/main/hhkb-professional-hybrid-type-s-jis/images/closeup-28.jpg).
+> Photo: teardown close-up of the MCU, 2026-11-26.
 > Current summary: `hardware-id.md`. The original 2026-11-17 notes follow unchanged except for inline
 > "superseded" markers.
 >
@@ -56,13 +56,17 @@ Inferred from an FCC-ID lead, **weaker** than the MCU evidence.
 
 - **Dual-bank with bootloader recovery**: app at `0x08010000` + a backup bank. The Classic RE
   (`m1sk9/HHKB-reverse-engineering`) documents `UPDATEBOOT_*` commands (`0xE4`–`0xE7`) that rewrite the backup bank;
-  whether the Hybrid shares this is unconfirmed.
+  whether the Hybrid shares this is unconfirmed. *Settled for the Hybrid:* the chip has 128 KB of flash (a ROM DFU
+  dump finds nothing at `0x08020000`), all of it Bank 1 (PFU's updater) and Bank 2 (the application), so there is
+  no backup copy of the application. In A2.49, `E4` sets the update-request word and resets back into the
+  application, and `E5`/`E6` are a second update mode, not a bank rewrite (`hybrid-emulation.md`).
 - `.hfb` container: 2-byte **CRC-16** header (reflected, poly `0x8408`, over `file[2:]`) — this part **is** verified
   (`hfb-checksum.md`). Plain unencrypted ARM image; `AHJX01` model-ID + version footer.
 - *Update 2026-11-26 (from dmk, hardware-verified on the ANSI Hybrid, and since then on the JIS Hybrid: Bank 1 receives E1–E3, SW6 recovery works):* Bank 1 `0x08000000`–`0x0800FFFF`
   is the PFU updater/bootloader, Bank 2 `0x08010000`–`0x0801FFFF` the application; the Bank 2 boot flag is EEPROM
-  byte `0x08080360` = `0x01`; factory EC thresholds live at `0x08081000`–`0x080813FF`. The `UPDATEBOOT_*`
-  backup-bank question above is not settled by this.
+  byte `0x08080360` = `0x01`; factory EC calibration lives at `0x08081000`–`0x080812FF` (three per-key tables),
+  marked valid by `0xAAAA` at `0x08081310` (dmk gave `0x08081000`–`0x080813FF`; the words above `0x08081310` are
+  versions and the update-request word). The `UPDATEBOOT_*` backup-bank question is settled above.
 
 ## Update: emulation + multi-part container
 
@@ -91,8 +95,7 @@ Inferred from an FCC-ID lead, **weaker** than the MCU evidence.
 ## Sources
 
 - Our firmware analysis: `analysis/firmware/hardware-id.md`, `hfb-checksum.md`.
-- Teardown photo (JIS Hybrid, 2026-11-26):
-  https://github.com/team-mirae/hhkb-hardware/blob/main/hhkb-professional-hybrid-type-s-jis/images/closeup-28.jpg
+- Teardown photo (JIS Hybrid, 2026-11-26): close-up of the MCU marking.
 - `github.com/aroum/dmk` (MIT): `keyboards/hhkb/config.h`, `keyboards/hhkb/docs/en/*.md`,
   `tools/hhkb/patch_hybrid_hfb.py`.
 - FCC ID 2AGNFEC2832 (Kaga FEI EC2832 module).

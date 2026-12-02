@@ -3,7 +3,7 @@
 Default = HHKB Hybrid JIS factory layout, with A S D F -> H H K B as an "it installed" marker,
 keeping Z, /, \\ (Yen/Ro) untouched so macOS keyboard tools still work.
 
-Positions are HID usage IDs; index 69 = top-left (Esc), decreasing left-to-right per row.
+Values are HID usage IDs; position 69 = top-left (Esc), decreasing left-to-right per row down to 1 = Right arrow.
 A=pos39 S=pos38 D=pos37 F=pos36 (the Control row).  H=0x0B K=0x0E B=0x05.
 """
 import json, pathlib

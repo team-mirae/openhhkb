@@ -17,7 +17,7 @@ void HardFault_Handler(void) WEAK_ALIAS;
 void SVC_Handler(void) WEAK_ALIAS;
 void PendSV_Handler(void) WEAK_ALIAS;
 void SysTick_Handler(void) WEAK_ALIAS;
-void USB_IRQHandler(void) WEAK_ALIAS; /* IRQ31 on STM32F0 */
+void USB_IRQHandler(void) WEAK_ALIAS; /* IRQ31 on STM32F0 and on the STM32L072 */
 
 /* 0x08010000: initial SP, reset, then exceptions; IRQ handlers default-weak. */
 __attribute__((section(".isr_vector"), used)) void (*const g_vectors[48])(void) = {
@@ -34,7 +34,9 @@ __attribute__((section(".isr_vector"), used)) void (*const g_vectors[48])(void) 
     [16 + 31] = USB_IRQHandler,
 };
 
-/* Set the vector table offset to the app base so the core uses our table. */
+/* Set the vector table offset to the app base so the core uses our table. The Cortex-M0+ of the real
+ * STM32L072 has VTOR; a Cortex-M0 (STM32F0) has none and would need its vectors copied to RAM and remapped
+ * through SYSCFG_CFGR1.MEM_MODE instead. */
 #define SCB_VTOR (*(volatile uint32_t *)0xE000ED08u)
 
 void Reset_Handler(void) {
