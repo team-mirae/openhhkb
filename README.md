@@ -14,6 +14,12 @@ An open-source hardware remapper for the **HHKB Studio** and **HHKB Professional
 
 This project is based on reverse engineering of the keyboards' configuration protocol. It is experimental, very risky, and **not recommended for normal users**. Nothing here is stable yet.
 
+## Custom firmware
+
+Custom firmware for the HHKB Professional Hybrid Type-S JIS was built in a separate repository,
+[team-mirae/ikarosu](https://github.com/team-mirae/ikarosu), using the protocol and firmware analysis done here.
+It is not part of openhhkb.
+
 ## Official tools
 
 For everyday use, use the official remap tool:

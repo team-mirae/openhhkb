@@ -1,9 +1,7 @@
 # Vendor firmware images: never commit
 *.hfb
 analysis/**/firmware-upload-*.bin
-firmware/*
-!firmware/README.md
-firmware-src/build/
+firmware/
 
 # Passthrough captures contain the user's real keyboard config
 analysis/**/*-passthrough.jsonl

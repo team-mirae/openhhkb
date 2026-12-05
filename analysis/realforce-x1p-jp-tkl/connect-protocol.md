@@ -39,7 +39,7 @@ HHKB800_FW_A048.hfb   : stored 0x3b01  CONNECT.calcCRC 0x3b01  our hfb_crc16 0x3
 ```
 
 CONNECT **computes the CRC itself** from the payload (it does not trust the file's stored CRC), so a custom
-Realforce firmware must carry exactly the CRC our packer (`firmware-src/gen/pack_hfb.py`) produces. **Our workaround
+Realforce firmware must carry exactly the CRC our packer (now `firmware/tools/pack_hfb.py` in [ikarosu](https://github.com/team-mirae/ikarosu)) produces. **Our workaround
 is therefore exactly what CONNECT would send to the device.**
 
 ## What was not done (and why it doesn't change the answer)
@@ -97,7 +97,7 @@ d = p.slice(2); if (calcCRC(d) !== <stored CRC at p[0:2]>) throw "FW CRC mismatc
 // + model check (footer, '#' stripped) and version check (file version >= installed)
 ```
 
-`calcCRC` is bit-identical to `firmware-src/src/hfb_crc.h`. So a custom `.rfb` carrying our CRC passes CONNECT's own
+`calcCRC` is bit-identical to the `hfb_crc16` of the clean-room firmware (since moved to [ikarosu](https://github.com/team-mirae/ikarosu)). So a custom `.rfb` carrying our CRC passes CONNECT's own
 file validation; reporting an older installed version (A1.00) lets a real-version file through the version gate.
 Net: the firmware workaround is confirmed against CONNECT end to end, and the guard kept the real keyboard unwritten.
 
