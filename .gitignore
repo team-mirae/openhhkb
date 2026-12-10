@@ -1,5 +1,6 @@
 # Vendor firmware images: never commit
 *.hfb
+*.rfb
 analysis/**/firmware-upload-*.bin
 firmware/
 
