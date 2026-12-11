@@ -16,6 +16,7 @@ for shared firmware lineage with the HHKB Professional Hybrid.
 | `system-profiler-usb.txt` | `system_profiler SPUSBHostDataType` entry |
 | `report-descriptors/inputN.bin` | Raw HID report descriptor for interface N (IORegistry `ReportDescriptor`) |
 | `live-reads-20261211.md`, `captures/x1p-live-20261211-reads.json` | Live read-only queries (`02`, `C1`, `C3`) on Linux, 2026-12-11 |
+| [`../realforce-rc1-jis/connect-online-remap-and-flash-20261211.md`](../realforce-rc1-jis/connect-online-remap-and-flash-20261211.md) | One key remapped through CONNECT ONLINE and restored (not saved), read back identical, 2026-12-11 |
 
 Not captured (not cached by macOS): endpoint descriptors and the raw configuration descriptor.
 

@@ -13,6 +13,7 @@ explicitly, with an on-screen backup, per the repo's ground rule.
 | [`fw-emu/`](fw-emu/) | Emulate the Hybrid's STM32L072 (Cortex-M0+) main MCU under Unicorn and run the firmware image, for tracing/analysis (no USB or Topre models — not a working keyboard). |
 | [`hybrid-emu/`](hybrid-emu/) | Full-system emulator of the Hybrid: PFU's own firmware (flash dump or official `.hfb`) on a developer's **EEPROM dump**, with USB, key matrix, nRF link and EEPROM writes modelled. Byte-exact against a real keyboard's EEPROM; also backs vhhkb (`responder/rules/hhkb-hybrid-jis-emu.py`). |
 | [`keymap/`](keymap/) | Read or write the Hybrid keymap over the vendor protocol (via `passthrough/hidbridge`), replicating the official tool's full per-profile apply sequence. `read` is safe; `set` is an explicit-OK config write. |
+| [`connect-online/`](connect-online/) | Topre's REALFORCE CONNECT ONLINE in headless Chrome with a WebHID shim, against the virtual RC1 or a logging proxy to a real Realforce (firmware commands always refused, writes behind a switch). |
 
 Typical setups:
 

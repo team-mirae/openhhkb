@@ -14,3 +14,10 @@ target/
 
 # vrc1 ROM/RAM defaults read out of Topre firmware (tools/rc1-emu/difftest.py --dump)
 analysis/**/vrc1-rom-defaults.json
+
+# CONNECT ONLINE harness: received firmware, logs with the keyboard's settings, browser profiles, write switch
+tools/connect-online/fw/
+tools/connect-online/logs/
+tools/connect-online/vrc1/
+tools/connect-online/profile-*/
+tools/connect-online/ALLOW_WRITES
