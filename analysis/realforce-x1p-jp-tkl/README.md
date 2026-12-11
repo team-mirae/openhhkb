@@ -15,6 +15,7 @@ for shared firmware lineage with the HHKB Professional Hybrid.
 | `ioreg-usb-tree.txt` | `ioreg -w0 -l -r -n 'REALFORCE X1P JP TKL@00143000'` |
 | `system-profiler-usb.txt` | `system_profiler SPUSBHostDataType` entry |
 | `report-descriptors/inputN.bin` | Raw HID report descriptor for interface N (IORegistry `ReportDescriptor`) |
+| `live-reads-20261211.md`, `captures/x1p-live-20261211-reads.json` | Live read-only queries (`02`, `C1`, `C3`) on Linux, 2026-12-11 |
 
 Not captured (not cached by macOS): endpoint descriptors and the raw configuration descriptor.
 
