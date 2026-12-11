@@ -9,6 +9,10 @@ license = "CC0-1.0"
 name = "openhhkb"
 path = "src/main.rs"
 
+[[bin]]
+name = "openrealforce"
+path = "src/realforce/main.rs"
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

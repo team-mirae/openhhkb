@@ -27,6 +27,7 @@ Firmware-block payloads are redacted from the log (vendor binary).
 |---|---|
 | `responder.py` | the driver (SSH + relay + logging + rule hot-reload) |
 | `profiles/<device>.json` | device identity: VID/PID, version, strings, and the report-descriptor `.bin` paths (from `analysis/<device>/`) |
+| `pipe.py` | the same profile and rules on stdin/stdout as JSON lines, with no VM or HID: lets a CLI talk to the virtual keyboard directly (`openrealforce` uses it through `OPENREALFORCE_VIRTUAL`). Plays out a rule's restart in real time; `--pid-updater` sets the updater's PID |
 | `rules/<device>.py` | `handle(iface, data, state) -> [(iface, bytes), …]`; reloaded on every change so you can iterate while a tool is connected |
 
 `--fast` skips a device's real delays (the Hybrid's restart, E1 erase and nRF acknowledgements).

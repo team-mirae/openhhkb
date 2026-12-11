@@ -3,8 +3,9 @@
 Two parts, kept apart on purpose:
 
 - The application (Topre A0.12). Every reply here was read off Topre's own application running in
-  tools/rc1-emu (2026-12-11), and tools/rc1-emu/difftest.py checks these rules against it. Nothing in this part
-  has been seen on a real RC1 yet.
+  tools/rc1-emu (2026-12-11), and tools/rc1-emu/difftest.py checks these rules against it, the ROM map's edit
+  commands (C2 writes, C0 01 save, C0 02 revert, C0 05/06 keymap reset) included. Nothing in this part has been
+  seen on a real RC1 yet.
 - The updater. Topre's bootloader (0x08000000-0x0800FFFF) is not in the .rfb, so nobody has seen it run. A0.12 in the
   emulator refuses E1-E3 and will not reach its main loop while E0's flag is set, so the receiver is in there. This part
   is a MODEL: the framing is REALFORCE CONNECT's (analysis/realforce-x1p-jp-tkl/connect-protocol.md), and the
@@ -32,6 +33,10 @@ ROM_BLOCKS, RAM_BLOCKS, BLOCK = 192, 161, 32
 # CONNECT sends file[2:] (the stream): E1 carries len(stream) and its CRC, E2 the stream in 57-byte blocks.
 STREAM_SIZE = 0x2001E
 APP_SIZE = 0x20000
+
+# C0 05 / C0 06 put keymap surface A (ROM 64-79) / B (80-95) back to the factory default; toprelinux calls them
+# "reload keymap", but on A0.12 they drop unsaved and saved edits alike from RAM (flash keeps the saved ones).
+KEYMAP_RESET = {0x05: range(64, 80), 0x06: range(80, 96)}
 
 E0_RESET_MS = 4850  # A0.12: E0 arms a 500-count software timer ticked about every 10 ms, then NVIC_SystemReset (4.84 s in tools/rc1-emu)
 
@@ -71,6 +76,8 @@ def init(state):
     else:
         rom[0][:] = MODEL + b"\xff" * (BLOCK - len(MODEL))
     state["rom"], state["ram"] = rom, ram
+    state["flash"] = [bytearray(b) for b in rom]     # what C0 01 last saved
+    state["factory"] = [bytes(b) for b in rom]       # what C0 05 / C0 06 restore
     state["running"] = "application"
     state["version"] = APP_VERSION
     state["boot_record"] = 0   # 0x08030800 record byte 2: 1 = E0 asked the bootloader for an update
@@ -94,8 +101,20 @@ def application(state, cmd, param, n, payload):
         return [reply(0x01)]
     if cmd == 0x02:  # getDeviceInfo: model (8 ASCII) + version (4 B)
         return [reply(0x02, MODEL + state["version"])]
-    if cmd == 0xC0:
+    if cmd == 0xC0:  # general request; A0.12 acks every subcommand, these four change the ROM map
+        sub = payload[0] if payload else None
+        if sub == 0x01:    # RAM -> ROM: the edited map is written to flash and survives a restart
+            state["flash"] = [bytearray(b) for b in state["rom"]]
+        elif sub == 0x02:  # revert: the map is read back from flash
+            state["rom"] = [bytearray(b) for b in state["flash"]]
+        elif sub in KEYMAP_RESET:  # keymap surface back to its factory default (in RAM; flash is untouched)
+            for blk in KEYMAP_RESET[sub]:
+                state["rom"][blk][:] = state["factory"][blk]
         return [reply(0xC0)]
+    if cmd == 0xC2:  # romWrite(block, data): edits the in-RAM copy of the map that C1 reads; C0 01 saves it
+        if payload and payload[0] < ROM_BLOCKS:  # A0.12 acks a block >= 192 too; what that does is not modelled
+            state["rom"][payload[0]][:] = (payload[1:] + bytes(BLOCK))[:BLOCK]  # a short write is zero-filled
+        return [reply(0xC2)]
     if cmd == 0xC1:  # romRead(block)
         blk = payload[0] if payload else 0
         if blk >= ROM_BLOCKS:
@@ -118,6 +137,7 @@ def restart(state, before=0.0):
     """NVIC_SystemReset, `before` seconds from now (the device keeps answering until then on hardware). MODEL: the bootloader stays in the updater while the boot record asks for an update (or the
     application is missing), and starts the application otherwise."""
     state.pop("update", None)
+    state["rom"] = [bytearray(b) for b in state["flash"]]  # edits not saved with C0 01 are lost (emulated)
     to_updater = state["boot_record"] == 1 or state.get("app_crc_ok") is False
     state["running"] = "updater" if to_updater else "application"
     state["reenumerate"] = {"before": before, "after": 0.3 if state.get("fast") else 2.0,

@@ -31,6 +31,17 @@ own A0.12 application running in `tools/rc1-emu`**. No real RC1 has been seen ye
   restart comes up normally in 5.2 s. So the update receiver must be in the bootloader at `0x08000000`, which reads
   the record before it starts the application.
 
+### Key edits
+
+`difftest.py` also runs 21 edit commands through both, then restarts a second emulated board from the first one's
+flash and compares four keymap blocks: 25/25 identical.
+
+- **C2** writes a ROM block in RAM, the same copy C1 reads. A short payload is zero-filled to 32 bytes. A block
+  number of 192 or more, or an empty payload, is still acked and changes nothing.
+- **C0 01** saves the ROM blocks to flash; the change survives a restart. **C0 02** puts back what was last saved.
+- **C0 05** and **C0 06** reset surface A (ROM 64–79) and surface B (80–95) to the factory keymap, in RAM only.
+  Third-party tools that send C0 05 after a write as a "reload" undo the write. Other C0 subcommands ack.
+
 ## Model (nobody has seen it)
 
 - The bootloader's **USB identity** in update mode (the profile's `updater` variant guesses the vendor interface

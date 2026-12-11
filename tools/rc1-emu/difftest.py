@@ -6,7 +6,8 @@
 
 Boots A0.12, waits out its Bluetooth bring-up, sends every application command the rules answer (01, 02, C0, all
 192 ROM blocks, all 161 RAM blocks, commands it refuses, E0), and compares each reply byte for byte with what the
-rules give. Then it checks that E0 resets the board about 5 s later with the update flag set in the boot record.
+rules give. It then edits the ROM map (C2 writes, C0 01 save, C0 02 revert, C0 05/06 keymap reset) and checks what a
+restart keeps. Then it checks that E0 resets the board about 5 s later with the update flag set in the boot record.
 
 --dump writes analysis/realforce-rc1-jis/vrc1-rom-defaults.json (gitignored: it is data read out of Topre's
 firmware), which the rules load so that vrc1 answers ROM/RAM reads exactly as A0.12 does.
@@ -21,6 +22,7 @@ import rc1_emu as E
 RULES = ROOT / "tools/responder/rules/realforce-rc1-jis.py"
 DEFAULTS = ROOT / "analysis/realforce-rc1-jis/vrc1-rom-defaults.json"
 REFUSED = (0x03, 0x05, 0x10, 0x99, 0xE1, 0xE2, 0xE3)
+BLOCK_ZERO = bytes(32)
 
 
 def load_rules():
@@ -70,6 +72,38 @@ def main():
             bad += 1
             print(f"DIFF {cmd:02X} {p.hex()}: firmware {g[:16].hex(' ') if g else None}  rules {w[:16].hex(' ') if w else None}")
     print(f"application: {len(seq) - bad}/{len(seq)} replies match")
+
+    # Editing the ROM map: C2 writes the copy in RAM, C0 01 saves it, C0 02 reverts to the saved map, C0 05 / C0 06
+    # put keymap surface A / B back to the factory default, a short C2 is zero-filled. Then a restart from the
+    # firmware's own flash shows what C0 01 kept.
+    b64 = bytearray(rules.handle(2, bytes([0xAA, 0xAA, 0xC1, 0, 1, 64]), st)[0][1][6:38])
+    b64[2:4] = b"\x00\x0b"                                   # slot 1 -> H
+    b72 = bytearray(BLOCK_ZERO); b72[0:2] = b"\x00\x3a"      # Fn slot 0 -> F1
+    edits = [(0xC2, bytes([64]) + bytes(b64)), (0xC1, b"\x40"), (0xC2, bytes([72]) + bytes(b72)), (0xC0, b"\x01"),
+             (0xC1, b"\x40"), (0xC1, b"\x48"), (0xC2, bytes([64]) + BLOCK_ZERO), (0xC0, b"\x02"), (0xC1, b"\x40"),
+             (0xC0, b"\x05"), (0xC1, b"\x40"), (0xC1, b"\x48"), (0xC2, bytes([80]) + BLOCK_ZERO), (0xC0, b"\x06"),
+             (0xC1, b"\x50"), (0xC2, bytes([65]) + bytes(range(1, 10))), (0xC1, b"\x41"), (0xC0, b"\x02"),
+             (0xC1, b"\x40"), (0xC1, b"\x41"), (0xC1, b"\x48")]
+    ebad = 0
+    for cmd, p in edits:
+        r = m.request(cmd, 0, p)
+        g = r[0] if r else None
+        w = rules.handle(2, bytes([0xAA, 0xAA, cmd, 0, len(p)]) + p, st)[0][1]
+        if g != w:
+            ebad += 1
+            print(f"DIFF {cmd:02X} {p[:3].hex()}: firmware {g[:16].hex(' ') if g else None}  rules {w[:16].hex(' ')}")
+    m2 = E.RC1(bytes(m.uc.mem_read(0x08000000, E.FLASH_SIZE)))
+    m2.stand_in_bootloader = True
+    m2.boot()
+    m2.wait(6500)
+    for blk in (64, 65, 72, 80):
+        r = m2.request(0xC1, 0, bytes([blk]))
+        if not r or r[0][6:38] != bytes(st["flash"][blk]):
+            ebad += 1
+            print(f"DIFF after restart, ROM {blk}: firmware {r[0][6:22].hex(' ') if r else None}  "
+                  f"rules {bytes(st['flash'][blk][:16]).hex(' ')}")
+    print(f"edits: {len(edits) + 4 - ebad}/{len(edits) + 4} match (21 commands, then 4 blocks after a restart)")
+    bad += ebad
 
     t0 = m.now
     r = m.request(0xE0)

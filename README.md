@@ -14,6 +14,11 @@ An open-source hardware remapper for the **HHKB Studio** and **HHKB Professional
 
 This project is based on reverse engineering of the keyboards' configuration protocol. It is experimental, very risky, and **not recommended for normal users**. Nothing here is stable yet.
 
+## REALFORCE
+
+`openrealforce` (in `cli/`) is the same CLI for the **REALFORCE RC1**, using Topre's protocol. It has only been
+tested against a virtual RC1; see `cli/README.md`.
+
 ## Custom firmware
 
 Custom firmware for the HHKB Professional Hybrid Type-S JIS was built in a separate repository,

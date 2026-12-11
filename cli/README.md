@@ -75,3 +75,68 @@ a real `.hks`, flash dry-run and wrong-model refusal; `load --confirm` (all 69 p
 active profile, read back correctly, 2026-11-27); `firmware-flash` from dmk's PFU channel (E0, updater found by
 serial, E1–E3, restart; 2026-11-27). `firmware-flash` checks only the outer CRC and the model ID: a file with a
 wrong inner CRC or a non-genuine nRF section passes and then leaves the keyboard in its updater at E3.
+
+# openrealforce
+
+The same CLI for **REALFORCE** (Topre R3-generation) keyboards, built from `../analysis/realforce-rc1-jis/`. Same
+commands, same arguments, same output; what differs is below.
+
+```
+cargo build --release    # -> target/release/openrealforce
+```
+
+**Untested on hardware.** Every reply it relies on has been checked only against vrc1, the virtual RC1 that runs
+Topre's own A0.12 answers (`../analysis/realforce-rc1-jis/vrc1.md`). Anything that rests on Topre's bootloader is
+marked UNVERIFIED in the output.
+
+## Model support
+
+Only the **REALFORCE RC1** (`0853:031a` JIS, `0853:031b` US) is supported for configuration and firmware. The
+REALFORCE X1P (`0853:0322`) and other Topre keyboards (`0853:*`) are **detect-only**: they show in `list`, and the
+other commands refuse them.
+
+## Commands and what differs from openhhkb
+
+| Command | On a REALFORCE |
+|---|---|
+| `list` | Same. |
+| `firmware-info` | Model (`C1HJ0000`) and app firmware from command `02`. The protocol reports no revision, serial or bootloader version, and a REALFORCE has no HHKB mode or DIP switches, so those lines say so. Adds the app CRC (ROM block 191) and three status blocks (RAM 157–159). |
+| `remap` | `--code` is a **16-bit** HID usage word (`0x0004`–`0x00E7` plain keys; `0xC0xx` consumer keys, `0x10xx` Topre actions, `0x1000` Fn need `--confirm`). `--position` is a slot of the 128 on keymap surface A; which physical key each slot is has **not been charted yet**. |
+| `load` / `export` | `openhhkb-json` with 16-bit key words, `"surface": "A"` and no `dip_switch`/`sleep_setting`. `--format hks` is refused: it is the HHKB tool's format. HHKB files are refused too. |
+| `firmware-flash` | `.rfb` files: checks the size, the `FMT2` footer, the outer and inner CRC-16s and the model tag (`C1HJ`/`C1HK` against the keyboard); dry-runs without `--confirm`. See below. |
+| `firmware-recovery` | Not implemented: no recovery route is known for the RC1. |
+
+### Writes
+
+Keymap writes go to surface A only (normal layer ROM blocks 64–71, Fn layer 72–79). `remap` and `load` write the
+changed 32-byte blocks with `C2`, then save with `C0 01` and read the blocks back. If a write fails they send
+`C0 02`, which puts the saved keymap back. They never send `C0 05`: in A0.12 it resets surface A to the factory
+keymap (some third-party tools call it "reload").
+
+### Firmware
+
+`firmware-flash --confirm` follows REALFORCE CONNECT: `E0` to the application, which restarts into Topre's
+bootloader about 5 s later; then `E1` (size and CRC-16 of the file after its first two bytes), `E2` (57-byte blocks;
+each reply echoes the block number, which is checked) and `E3`, then it waits for the application to come back.
+`E0` is checked against A0.12. **Everything after it is UNVERIFIED**: nobody has seen the RC1's bootloader run. It
+may enumerate under the application's IDs or under its own PID (the REALFORCE R3S updater uses `0853:0313`);
+openrealforce takes either, and refuses to go on if more than one candidate appears.
+
+## Testing without a keyboard
+
+`OPENREALFORCE_VIRTUAL` replaces USB with a command that speaks `../tools/responder/pipe.py`'s protocol, so every
+command runs against vrc1 with no hardware:
+
+```
+export OPENREALFORCE_VIRTUAL="python3 tools/responder/pipe.py realforce-rc1-jis --fast"
+target/release/openrealforce list
+target/release/openrealforce remap --device 0 --layer normal --position 1 --code 0x0b
+target/release/openrealforce firmware-flash --device 0 --input firmware/C1HJ_verA012.rfb --confirm
+```
+
+Add `--pid-updater 0x0313` to the pipe's command to test an updater that enumerates under its own PID; drop `--fast`
+for the real delays.
+
+Checked against vrc1 (2026-12-11): `list`, `firmware-info`, `export`, `remap` (plain, `--confirm` refusal and
+write), `load` dry run and write, `hks` refusal, and `firmware-flash`: dry run, wrong model and flipped byte
+refused, a full update with the updater under the same and under its own PID.
