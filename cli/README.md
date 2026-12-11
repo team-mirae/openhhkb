@@ -1,21 +1,31 @@
-# openhhkb CLI
+# openhhkb and openrealforce
 
-An open remapper / updater for HHKB and Realforce (Topre) keyboards, built from this repo's
-protocol reverse-engineering. Rust, talks the vendor HID protocol directly (no official tool).
+An open remapper / updater for HHKB and Topre REALFORCE keyboards, built from this repo's protocol
+reverse-engineering. Rust; talks the vendor HID protocol directly (no official tool). One crate builds two binaries
+with the same commands and arguments:
+
+| Binary | For | Fully supported | Detect-only (`list`) |
+|---|---|---|---|
+| `openhhkb` | HHKB, PFU's protocol | HHKB Professional Hybrid (`04fe:0022`), tested on hardware; a Hybrid running dmk (`cafe:4014`) for `firmware-info` and `firmware-flash` | HHKB Studio, REALFORCE X1P, RealForce Compact |
+| `openrealforce` | REALFORCE, Topre's memory-map protocol | REALFORCE RC1 (`0853:031a` JIS, `0853:031b` US), **tested only against a virtual RC1** | REALFORCE X1P, RealForce Compact, any other Topre PID |
+
+Use `openrealforce` for every REALFORCE keyboard: `openhhkb` does not recognise the RC1.
 
 ```
-cargo build --release    # -> target/release/openhhkb
+cargo build --release    # -> target/release/openhhkb, target/release/openrealforce
 ```
 
-## Design
+## Design (both binaries)
 
 - **Stateless.** Every command carries its own `--device` and all options; there is no config file
   or remembered selection.
 - **Multi-device aware.** Several keyboards (different or similar models) can be connected at once.
   `list` shows them; `--device` selects one by index, `vid:pid`, or `serial:<serial>`.
-- **Model support.** Only the **HHKB Hybrid** (`04fe:0022`) is fully supported for configuration and
-  firmware. HHKB Studio and Realforce are **detect-only** in this version (they appear in `list`;
-  config/firmware commands refuse them).
+- **Model support.** Configuration and firmware commands refuse a detect-only model.
+- **Writes are gated.** Writes that change behaviour in non-obvious ways, `load` and `firmware-flash` need
+  `--confirm`; without it they validate and dry-run.
+
+# openhhkb
 
 ## Commands
 
@@ -114,6 +124,11 @@ changed 32-byte blocks with `C2`, then save with `C0 01` and read the blocks bac
 keymap (some third-party tools call it "reload").
 
 ### Firmware
+
+> [!CAUTION]
+> Do not run `firmware-flash --confirm` on a real RC1 unless you accept losing the keyboard. Nobody has seen the
+> RC1's bootloader run, `firmware-recovery` is not implemented, and no recovery route for an RC1 is known. To
+> update a stock RC1, use REALFORCE CONNECT. A0.12 was still Topre's latest RC1 release on 2026-12-10.
 
 `firmware-flash --confirm` follows REALFORCE CONNECT: `E0` to the application, which restarts into Topre's
 bootloader about 5 s later; then `E1` (size and CRC-16 of the file after its first two bytes), `E2` (57-byte blocks;

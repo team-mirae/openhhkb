@@ -1,4 +1,5 @@
-//! openhhkb — open remapper / updater for HHKB and Realforce (Topre) keyboards.
+//! openhhkb — open remapper / updater for HHKB keyboards. REALFORCE keyboards have their own binary,
+//! openrealforce (`realforce/`).
 //!
 //! Stateless: every command carries its own `--device` and options. Only the HHKB Hybrid is fully
 //! supported for configuration/firmware; other recognised models are detect-only (`list`).

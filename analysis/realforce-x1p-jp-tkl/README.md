@@ -5,8 +5,11 @@ Scan date: 2026-11-16. Host: macOS 27 (Apple M6 Mac mini), connected over USB th
 **Method:** Same as `../hhkb-hybrid-jis/`: only the IORegistry (`ioreg -l`) and `system_profiler SPUSBHostDataType`
 were read, i.e. what macOS cached at enumeration. **The device was not opened and nothing was sent to it.**
 
-Why this is in an HHKB repo: Topre builds the HHKB Professional line for PFU, so a Topre keyboard is a candidate
-for shared firmware lineage with the HHKB Professional Hybrid.
+Why this scan was done: Topre builds the HHKB Professional line for PFU, so a Topre keyboard was a candidate for
+shared firmware lineage with the HHKB Professional Hybrid. It turned out to share the Hybrid's USB/HID stack and
+protocol framing (below), which is why openhhkb covers REALFORCE keyboards. Later work on this keyboard:
+`connect-protocol.md` (REALFORCE CONNECT, through the logging passthrough) and `live-reads-20261211.md` (read-only
+queries on Linux).
 
 ## Files
 
@@ -15,10 +18,13 @@ for shared firmware lineage with the HHKB Professional Hybrid.
 | `ioreg-usb-tree.txt` | `ioreg -w0 -l -r -n 'REALFORCE X1P JP TKL@00143000'` |
 | `system-profiler-usb.txt` | `system_profiler SPUSBHostDataType` entry |
 | `report-descriptors/inputN.bin` | Raw HID report descriptor for interface N (IORegistry `ReportDescriptor`) |
+| `connect-protocol.md` | REALFORCE CONNECT's protocol, CRC and firmware flow, against the virtual X1P and through the logging passthrough to this keyboard (2026-11-17) |
+| `captures/20261116-235328.jsonl`, `captures/20261117-000621.jsonl` | CONNECT against the virtual X1P (`tools/responder`) |
 | `live-reads-20261211.md`, `captures/x1p-live-20261211-reads.json` | Live read-only queries (`02`, `C1`, `C3`) on Linux, 2026-12-11 |
 | [`../realforce-rc1-jis/connect-online-remap-and-flash-20261211.md`](../realforce-rc1-jis/connect-online-remap-and-flash-20261211.md) | One key remapped through CONNECT ONLINE and restored (not saved), read back identical, 2026-12-11 |
 
-Not captured (not cached by macOS): endpoint descriptors and the raw configuration descriptor.
+Not captured by this scan (not cached by macOS): endpoint descriptors and the raw configuration descriptor. Both
+were read later from sysfs on Linux (`live-reads-20261211.md`).
 
 ## Device
 
@@ -75,7 +81,11 @@ Compared with `../hhkb-hybrid-jis/`:
 
 **This strongly suggests the HHKB Professional Hybrid and the REALFORCE X1P share Topre's firmware/USB stack**,
 and the vendor channel on If2 may speak the same or a closely related protocol. If so, REALFORCE CONNECT and the
-HHKB Professional Keymap Tool are worth comparing side by side (handoff step A). Hypothesis only; nothing has been
-sent to either device.
+HHKB Professional Keymap Tool are worth comparing side by side. Hypothesis only at the time of this scan; nothing
+had been sent to either device.
+
+**Since confirmed:** REALFORCE CONNECT uses the same framing, `E0`–`E3` update flow and CRC-16 as the Hybrid
+(`connect-protocol.md`). The commands behind the framing differ: REALFORCE uses a memory map of 32-byte ROM and RAM
+blocks with 16-bit key codes, which `openrealforce` speaks (`../../cli/README.md`); X1P support there is detect-only.
 
 The HHKB Studio (`../hhkb-studio-jis/`) shares none of this; it looks QMK-based.

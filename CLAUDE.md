@@ -1,8 +1,25 @@
 # openhhkb
 
+Scope: HHKB (PFU) and Topre REALFORCE keyboards. `openhhkb` speaks the HHKB Hybrid's protocol, `openrealforce`
+Topre's REALFORCE protocol (`cli/README.md`). Notes live in `analysis/<keyboard>/` (index: `analysis/README.md`).
+
 ## Ground rule
 Read-only until the protocol is understood. Never send reports, feature requests or control transfers to a
-keyboard without the user's explicit OK.
+keyboard without the user's explicit OK. This holds for every keyboard, HHKB or REALFORCE.
+
+- Write switches stay off unless the user has said yes for that session: `PASSTHROUGH_ALLOW_WRITES` /
+  `PASSTHROUGH_ALLOW_FIRMWARE` (`tools/passthrough`), the `ALLOW_WRITES` file (`tools/connect-online`), and
+  `--confirm` on the CLIs. Remove `ALLOW_WRITES` as soon as the approved write is done.
+- Never flash a real REALFORCE without the user's explicit OK for that one flash, given after you have told them
+  that its bootloader has not been seen running and no recovery route is known
+  (`analysis/realforce-rc1-jis/vrc1.md`). Test firmware updates against vrc1 first.
+- Never send `C0 05` or `C0 06` to a REALFORCE after a write: they reset keymap surface A or B to factory.
+- Back up before any approved write (all 192 ROM blocks with `tools/realforce-read`, or the printed backup from
+  `tools/keymap`), and read back afterwards.
+
+## Vendor firmware
+`.hfb` and `.rfb` files are PFU's and Topre's binaries. Keep them in the git-ignored `firmware/` and never commit
+them or bytes copied from them. Logs that hold a real keyboard's settings stay out of git too (see `.gitignore`).
 
 ## macOS: Karabiner-Elements
 Karabiner-Elements can open a keyboard exclusively (seize it). That locks out other programs, including the

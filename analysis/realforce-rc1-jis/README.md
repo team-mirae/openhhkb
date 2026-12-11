@@ -1,14 +1,25 @@
 # REALFORCE RC1 (JIS) — public-source research (NOT CONFIRMED)
 
-Research date: 2026-12-10. **Nothing here comes from our own keyboard yet.** Unlike `../realforce-x1p-jp-tkl/`,
-no read-only USB scan or teardown of our unit has been done. The official A0.12 firmware images were analysed
-statically (`firmware-analysis.md`). Every line is either stated by the
-cited source (**[S]**) or our own inference (**[I]**). Treat part numbers and IDs as hypotheses until checked
-against our board (see "How to confirm"). Sources are listed in `sources.md`.
+Research date: 2026-12-10, status updated 2026-12-11. **Nothing here comes from our own RC1 yet.** Unlike
+`../realforce-x1p-jp-tkl/`, no read-only USB scan or teardown of our unit has been done. What we have instead:
 
-Why this is in an HHKB repo: the RC1 is a Topre keyboard, and `../realforce-x1p-jp-tkl/` already showed that
-current Topre firmware shares its USB/HID stack, vendor protocol and `.hfb`/`.rfb` CRC with the HHKB Professional
-Hybrid. The RC1 looks like the same family on a different MCU (below).
+- the official A0.12 firmware images, analysed statically (`firmware-analysis.md`);
+- Topre's A0.12 application running in an emulator (`../../tools/rc1-emu/`), and vrc1, a virtual RC1 whose replies
+  were checked against it (`vrc1.md`);
+- REALFORCE CONNECT ONLINE driven against vrc1, including a full firmware update
+  (`connect-online-remap-and-flash-20261211.md`);
+- live read-only queries of a real X1P, which show the same config map as the RC1 application
+  (`../realforce-x1p-jp-tkl/live-reads-20261211.md`).
+
+`openrealforce` (`../../cli/README.md`) is built on this and has only been run against vrc1.
+
+In the tables below, every line is either stated by the cited source (**[S]**) or our own inference (**[I]**).
+Treat part numbers and IDs as hypotheses until checked against our board (see "How to confirm"). Sources are listed
+in `sources.md`.
+
+Where it fits in openhhkb: the RC1 is a Topre keyboard, and `../realforce-x1p-jp-tkl/` showed that current Topre
+firmware shares its USB/HID stack, vendor protocol framing and `.hfb`/`.rfb` CRC with the HHKB Professional Hybrid.
+The RC1 looks like the same family on a different MCU (below).
 
 ## Files
 
@@ -114,9 +125,12 @@ reply `55 55 <cmd> <status> …`, 65-byte reports. RC1-specific findings from pu
 | Status LED | Undocumented command `0xA1`, data `[0, mask(b0 blue, b1 green, b2 red), level, 0×6, duration BE16]`, RAM-only | [S] realforce-rc1-led, tested on an RC1 |
 | Commit | `C0 01` copies RAM to ROM (flash write) | [S] FaKeFORCE |
 
-[I] Because this is the same command set CONNECT used against our X1P, `tools/responder` and `tools/passthrough`
-should work for an RC1 with a new profile. The `.rfb` CRC is now verified to be ours, so our CONNECT findings
-(file validation, `E0`–`E3` update flow) very likely apply.
+This is the same command set CONNECT used against our X1P. `tools/responder` now has an RC1 profile and rules
+(`realforce-rc1-jis`, vrc1), checked against Topre's A0.12 application in an emulator (`vrc1.md`);
+`tools/passthrough` and `tools/connect-online` in proxy mode should work for a real RC1 with that profile [I], but
+neither has been run against one. The `.rfb` CRC is verified to be ours, and CONNECT ONLINE ran its full `E0`–`E3`
+update against vrc1 (`connect-online-remap-and-flash-20261211.md`). What Topre's RC1 bootloader does after `E0` is
+still unknown.
 
 ## Firmware
 
@@ -143,11 +157,17 @@ cannot be placed on the Fn layer itself [S, Topre R3 remap page].
 
 ## How to confirm (in order of risk)
 
-1. **Read the bottom label** (SKU, revision, serial) and photograph it, as in `hhkb-hardware`.
+1. **Read the bottom label** (SKU, revision, serial) and photograph it.
 2. **Read-only USB scan**, exactly as for the X1P: `ioreg -w0 -l -r -n '<product>@<locationID>'`,
    `system_profiler SPUSBHostDataType`, save report descriptors to `report-descriptors/`. Check Karabiner first
    (`CLAUDE.md`). Settles PID, bcdDevice, interface layout.
 3. ~~Static firmware analysis~~ Done 2026-12-10 (`firmware-analysis.md`). Next: disassemble the vendor command
    dispatcher and the SPI1/I2C2 drivers to identify the BT module and sensing ICs from their register traffic.
-4. **Passthrough capture** with CONNECT (writes and `E0`–`E3` blocked), as done for the X1P.
-5. **Teardown**: read the BT module can marking, the three sensing ICs, and look for SWD / BOOT0 pads.
+4. **Read-only queries** with `tools/realforce-read` (`02`, `C1`, `C3` only), as done for the X1P on 2026-12-11.
+   Settles ROM block `0xBF` (the firmware CRC vrc1 had to assume) and RAM 157, and gives the stock keymap per slot,
+   a start on charting which slot is which key.
+5. **Passthrough capture** with CONNECT (writes and `E0`–`E3` blocked), as done for the X1P: `tools/passthrough`,
+   or `tools/connect-online` in proxy mode. Confirms everything vrc1 emulates without touching the firmware.
+6. Only after all of the above, and only with the owner's OK: `openrealforce` against the real RC1, starting with
+   `list`, `firmware-info` and `export`. Not `firmware-flash` (see `vrc1.md` for what is still a model).
+7. **Teardown**: read the BT module can marking, the three sensing ICs, and look for SWD / BOOT0 pads.

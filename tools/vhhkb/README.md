@@ -1,7 +1,9 @@
 # vhhkb — virtual HHKB for protocol capture
 
 Goal: present a fake HHKB (HID only) to the official keymap tool inside a throwaway macOS VM and log what the tool
-sends. The real keyboard is never involved. See `../../analysis/keymap-tools/` for what the tools match on.
+sends. The real keyboard is never involved. Despite the name, vhhkb presents any profile from `../responder/`,
+including the REALFORCE ones (vrc1, the virtual RC1, and the X1P) for REALFORCE CONNECT. See
+`../../analysis/keymap-tools/` for what the HHKB tools match on.
 
 ## VM setup (tart, done 2026-11-16)
 

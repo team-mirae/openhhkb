@@ -1,10 +1,10 @@
 # tools/responder/
 
-Host-side driver for the virtual keyboard. It launches `../vhhkb/vhhkb` inside the throwaway VM over SSH, presents
+Host-side driver for the virtual keyboard, HHKB or REALFORCE. It launches `../vhhkb/vhhkb` inside the throwaway VM over SSH, presents
 a device profile to an official tool, logs every report, and answers with reply rules you can edit live.
 
 ```
-python3 tools/responder/responder.py <device>      # e.g. hhkb-hybrid-jis, hhkb-studio-jis, realforce-x1p-jp-tkl
+python3 tools/responder/responder.py <device>      # e.g. hhkb-hybrid-jis, hhkb-studio-jis, realforce-rc1-jis
 ```
 
 ## How it works
@@ -32,9 +32,15 @@ Firmware-block payloads are redacted from the log (vendor binary).
 
 `--fast` skips a device's real delays (the Hybrid's restart, E1 erase and nRF acknowledgements).
 
-Current devices: `hhkb-hybrid-jis` (application and PFU's updater, as the real keyboard: E0 re-enumerates into the
-updater, E1–E3 install and come back as the application; see `analysis/firmware/bank1-updater.md`), `hhkb-studio-jis` (connects; VIA-style), `realforce-x1p-jp-tkl`
-(early handshake; REALFORCE CONNECT uses the same framing).
+Current devices:
+
+| Device | What answers |
+|---|---|
+| `hhkb-hybrid-jis` | Application and PFU's updater, as the real keyboard: E0 re-enumerates into the updater, E1–E3 install and come back as the application (`analysis/firmware/bank1-updater.md`) |
+| `hhkb-hybrid-jis-emu` | PFU's own firmware in `../hybrid-emu/` (below) |
+| `hhkb-studio-jis` | Connects; VIA-style |
+| `realforce-rc1-jis` | **vrc1**, the virtual REALFORCE RC1: Topre's A0.12 replies, checked in `../rc1-emu/`, ROM writes and a model of the updater (`analysis/realforce-rc1-jis/vrc1.md`). Its ROM defaults are read from the file `../rc1-emu/difftest.py --dump` writes (git-ignored), when it exists |
+| `realforce-x1p-jp-tkl` | Early handshake only; ROM reads get minimal fakes and RAM reads zeros. Real replies are in `analysis/realforce-x1p-jp-tkl/live-reads-20261211.md` |
 
 `hhkb-hybrid-jis-emu` answers with PFU's own firmware instead of hand-written rules: it runs `../hybrid-emu/` on a
 developer's dumps. Needs `unicorn` in the responder's Python and the dump paths in the environment:

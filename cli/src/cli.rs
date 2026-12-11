@@ -8,9 +8,11 @@ use std::path::PathBuf;
 #[command(
     name = "openhhkb",
     version,
-    about = "Open remapper / updater for HHKB and Realforce (Topre) keyboards",
+    about = "Open remapper / updater for HHKB keyboards (for REALFORCE, use openrealforce)",
     long_about = "Stateless CLI: pass --device (and all options) on every command. \
-Run `openhhkb list` to see connected keyboards and their selectors."
+Run `openhhkb list` to see connected keyboards and their selectors. \
+Configuration and firmware commands support the HHKB Professional Hybrid; other models are detect-only. \
+For REALFORCE keyboards, use openrealforce."
 )]
 pub struct Cli {
     #[command(subcommand)]

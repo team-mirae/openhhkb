@@ -12,6 +12,9 @@ VM: official tool ──► virtual device (vhhkb) ──SSH──► passthroug
 python3 tools/passthrough/passthrough.py <device>      # e.g. realforce-x1p-jp-tkl
 ```
 
+Used with the HHKB Hybrid and the REALFORCE X1P. The `realforce-rc1-jis` profile should work for a real RC1 the same
+way, but that has not been tried.
+
 ## Safety / guard
 
 Reads pass through to the real keyboard (all a tool needs to connect). **Writes are blocked** — the relay logs them
