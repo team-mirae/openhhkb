@@ -41,6 +41,20 @@ own A0.12 application running in `tools/rc1-emu`**. No real RC1 has been seen ye
 - **Timings** in update mode: erase and write times, and how long it takes to come back after E3.
 - Whether it **clears the flag** before or after the write, and what it does if the write is interrupted.
 
+## What the R3S work suggests (2026-12-11)
+
+Nobody has published an RC1 update capture or its bootloader. The closest work is on the wired REALFORCE R3S
+(STM32L072, a generation earlier), from [ECK](https://github.com/jlpoltrack/ECK) (`docs/r3s-hardware.md`), [TopreRT](https://github.com/rocketman2654/TopreRT) and [r3s-rapid-trigger](https://github.com/unagiattack/r3s-rapid-trigger):
+
+- Topre's updater sits in Bank 1 (`0x08000000`) and speaks the same E0-E3 protocol, but **enumerates under its own
+  PID, `0x0313`**, not the keyboard's. vrc1's `updater` variant keeps `0x031A`; on the RC1 it may well differ.
+- It **accepted images that are not Topre's** (ECK's firmware, patched stock images) when both CRC-16s and Topre's
+  trailer were right: no signature. That matches vrc1's checks.
+- ECK installed a temporary Bank 2 image through Topre's updater that jumps to ST's ROM DFU loader, and read the
+  whole flash, the updater included (R3S read-out protection is level 0). The same route on an RC1 would give
+  `tools/rc1-emu` Topre's bootloader. It writes to the keyboard, so it is not done here.
+- The R3S answers 02 with `R3SD13` followed by `0x10`, then its version, where the RC1 answers `C1HJ0000`.
+
 ## Confirming on a real RC1
 
 The same order as the HHKB: a read-only USB scan first, then a passthrough capture of CONNECT talking to the real

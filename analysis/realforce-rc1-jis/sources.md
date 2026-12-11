@@ -43,5 +43,11 @@ and were not re-read line by line.
 - FaKeFORCE (RC1; protocol memory map, static analysis of `C1HK_verA012.rfb`; checked): https://github.com/Cancer-of-Japan/FaKeFORCE-Mouse-Mode-and-Caps-Lock-LED-for-REALFORCE-RC1
 - toprelinux (MIT; R2/R3-gen protocol, PID ranges, `.rfb` CRC; checked): https://github.com/st0nie/toprelinux
 - TopreRT (R3S, STM32 ROM DFU recovery): https://github.com/rocketman2654/TopreRT
+- ECK (open firmware for HHKB and REALFORCE R3S US TKL; R3S updater, Bank 1 dump via ST ROM DFU; checked 2026-12-11): https://github.com/jlpoltrack/ECK (`docs/r3s-hardware.md`, `tools/r3s/r3s_backup.py`)
+- r3s-rapid-trigger (R3SC31 A0.11 patch builder, installed through Topre's updater; checked): https://github.com/unagiattack/r3s-rapid-trigger
+- realforce-analog (R3SD11 key-depth telemetry, read-only; checked): https://github.com/marcusenochs/realforce-analog
+- realforce_analog_inputs (GX1 analog reads, from USBPcap; checked): https://github.com/EthanRao1000/realforce_analog_inputs
+- realforce-r3 (out-of-tree `hid-topre` build for R3 descriptors; checked): https://github.com/FlamurMustafa/realforce-r3
+- rf_rgb (2017 REALFORCE RGB, PID `013a`; older generation): https://github.com/xxx/rf_rgb
 - Linux `hid-topre` driver: https://git.zx2c4.com/linux-dev/tree/drivers/hid/hid-topre.c · R3S patch: https://lists.openwall.net/linux-kernel/2025/01/29/43
 - Low-reliability: manuals.plus copy of a C1HK11 manual, looks auto-generated: https://manuals.plus/asin/B0DH88ZX26
