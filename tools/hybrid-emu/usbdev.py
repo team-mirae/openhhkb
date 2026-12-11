@@ -322,18 +322,19 @@ class Host:
         else:
             raise Stall("setup timeout")
         got = b""
+        mps = getattr(self, "mps0", 64)  # EP0 max packet size: 64 on the Hybrid, 8 on the REALFORCE RC1
         if bmrt & 0x80:
             while len(got) < wlen:
                 res, d = yield from self._in(0)
                 got += d
-                if len(d) < 64:
+                if len(d) < mps:
                     break
             yield from self._out(0, b"")  # status
             return got
         off = 0
         while off < len(data):
-            yield from self._out(0, data[off:off + 64])
-            off += 64
+            yield from self._out(0, data[off:off + mps])
+            off += mps
         yield from self._in(0)  # status
         return b""
 
@@ -367,6 +368,7 @@ class Host:
         self.usb.bus_reset()
         yield 20_000
         dev = yield from self.control(0x80, 6, 0x0100, 0, 64)
+        self.mps0 = dev[7] if len(dev) >= 8 else 64
         self.usb.bus_reset()
         yield 20_000
         yield from self.control(0x00, 5, 1, 0, 0)   # SET_ADDRESS 1

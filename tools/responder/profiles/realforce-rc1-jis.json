@@ -1,0 +1,23 @@
+{
+  "_source": "Topre's A0.12 application (C1HJ_verA012.rfb) running in tools/rc1-emu, 2026-12-11: IDs, strings, bcdDevice and country code as it enumerates. Its four report descriptors are byte-identical to the X1P's, so they are reused. Not yet checked against a real RC1's IORegistry.",
+  "vid": "0x0853",
+  "pid": "0x031a",
+  "version": "0x0001",
+  "location": "0x0bad4000",
+  "product": "REALFORCE C1H",
+  "manufacturer": "Topre",
+  "interfaces": [
+    {"n": 0, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input0.bin", "role": "boot keyboard", "country": 15},
+    {"n": 1, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input1.bin", "role": "NKRO + media"},
+    {"n": 2, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input2.bin", "role": "vendor 0xFF00/0x01, REALFORCE CONNECT"},
+    {"n": 3, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input3.bin", "role": "mouse + vendor 0xFFC1"}
+  ],
+  "variants": {
+    "updater": {
+      "_note": "GUESS. Topre's bootloader is not in the .rfb, so its USB identity is unknown. Modelled as the same IDs with only the vendor interface; replace with what a real RC1 shows after E0.",
+      "interfaces": [
+        {"n": 2, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input2.bin", "role": "vendor 0xFF00/0x01"}
+      ]
+    }
+  }
+}

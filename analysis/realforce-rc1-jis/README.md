@@ -16,6 +16,7 @@ Hybrid. The RC1 looks like the same family on a different MCU (below).
 |---|---|
 | `README.md` | This summary |
 | `firmware-analysis.md` | Static analysis of the official A0.12 `.rfb` images (container, MCU evidence, USB descriptors) |
+| `vrc1.md` | The virtual RC1: rules checked against A0.12 in `tools/rc1-emu`, and what is still a model |
 | `sources.md` | Every source, grouped |
 | `specs-and-reviews-notes.md` | Full spec, Fn combinations, CONNECT features, firmware history, review table, layout notes |
 | `teardown-and-regulatory-notes.md` | Teardown details, regulatory search log, related-model (R3/R3S/R4) hardware notes |

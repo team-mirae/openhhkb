@@ -96,4 +96,6 @@ US = `0853:031B`**, selected at run time. Our own USB scan should still confirm 
 - No disassembly beyond the vector table, literals and descriptors. FaKeFORCE has traced the LED code in the US
   image (`LED_TRACE.md`); our A0.12 hashes let anyone check they are reading the same file.
 - The updater (`0x08000000`) is not in the file, so the `E0`–`E3` receiver and any ROM-DFU entry are unknown.
+  Running A0.12 in `tools/rc1-emu` shows the application has no receiver and stalls while E0's flag is set
+  (`vrc1.md`), so the receiver is in that missing bootloader.
 - The BT module and its firmware remain unidentified.

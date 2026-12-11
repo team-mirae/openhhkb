@@ -11,7 +11,8 @@ hot-reloaded on every change. Never talks to real hardware.
 Profiles: tools/responder/profiles/<device>.json
 Rules:    tools/responder/rules/<device>.py, providing  handle(iface, data, state) -> [(iface, bytes), ...]
           A rule can make the device reset and re-enumerate, as a real keyboard does: it sets
-          state["reenumerate"] = {"after": <seconds off the bus>, "as": <profile variant or None>}.
+          state["reenumerate"] = {"after": <seconds off the bus>, "as": <profile variant or None>,
+          "before": <optional seconds the device stays on the bus first>}.
           The variant's keys (profile["variants"][name]) replace the profile's own for the new
           enumeration (e.g. a bootloader's USB identity). state["fast"] is True with --fast: rules
           skip the real keyboard's delays (erase, verify, restart).
@@ -111,8 +112,8 @@ def main():
         log.write(json.dumps({"t": round(time.monotonic() - t0, 4), "event": f"present {variant or 'default'}"}) + "\n")
         log.flush()
 
-    def reenumerate(after, variant):
-        time.sleep(0.05)  # let the last reply go out first, as the firmware does before it resets
+    def reenumerate(after, variant, before=0.0):
+        time.sleep(0.05 + before)  # let the last reply go out first (and any delay the firmware takes before it resets)
         send("GONE")
         time.sleep(after)
         present(variant)
@@ -140,7 +141,7 @@ def main():
                 if re:
                     print(f"[responder] device resets; back in {re['after']} s as {re.get('as') or 'default'}",
                           file=sys.stderr)
-                    threading.Thread(target=reenumerate, args=(re["after"], re.get("as")), daemon=True).start()
+                    threading.Thread(target=reenumerate, args=(re["after"], re.get("as"), re.get("before", 0.0)), daemon=True).start()
             elif f[0] in ("READY", "GET", "ERR", "GONE"):
                 print(f"[vhhkb] {' '.join(f)}", file=sys.stderr)
                 log.write(json.dumps({"t": round(time.monotonic() - t0, 4), "event": " ".join(f)}) + "\n")

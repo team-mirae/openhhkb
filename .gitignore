@@ -11,3 +11,6 @@ tools/passthrough/hidbridge
 # Rust build output
 /cli/target/
 target/
+
+# vrc1 ROM/RAM defaults read out of Topre firmware (tools/rc1-emu/difftest.py --dump)
+analysis/**/vrc1-rom-defaults.json
