@@ -275,6 +275,8 @@ class Machine:
             uc.hook_add(UC_HOOK_MEM_READ, self._mmio_read, begin=lo, end=hi)
             uc.hook_add(UC_HOOK_MEM_WRITE, self._mmio_write, begin=lo, end=hi)
         uc.hook_add(UC_HOOK_MEM_READ, self._ppb_read, begin=0xE000E000, end=0xE000EFFF)
+        uc.hook_add(UC_HOOK_MEM_READ, self._dwt_read, begin=0xE0001004, end=0xE0001007)
+        self._dwt = [None, 0]  # [now at the last read, reads since now changed]
         uc.hook_add(UC_HOOK_MEM_WRITE, self._ppb_write, begin=0xE000E000, end=0xE000EFFF)
         uc.hook_add(UC_HOOK_MEM_WRITE, self._flash_write, begin=FLASH, end=FLASH + FLASH_SIZE - 1)
         uc.hook_add(UC_HOOK_INTR, self._intr)
@@ -324,6 +326,14 @@ class Machine:
         p.write(off, (old & ~mask) | ((value << sh) & mask), old)
 
     # ---- NVIC / SysTick / SCB --------------------------------------------------------------------------------
+    def _dwt_read(self, uc, access, addr, size, value, ud):
+        """DWT_CYCCNT: cycles since reset at the current clock. Time only moves between run slices, so each read in a
+        slice adds 8 cycles (one turn of a busy-wait loop); busy-waits on the counter then end."""
+        if self._dwt[0] != self.now:
+            self._dwt = [self.now, 0]
+        self._dwt[1] += 1
+        uc.mem_write(0xE0001004, struct.pack("<I", (int(self.now * self.mhz()) + 8 * self._dwt[1]) & 0xFFFFFFFF))
+
     def _ppb_read(self, uc, access, addr, size, value, ud):
         base = addr & ~3
         st = self.systick
