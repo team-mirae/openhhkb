@@ -1,5 +1,5 @@
 {
-  "_source": "Topre's A0.12 application (C1HJ_verA012.rfb) running in tools/rc1-emu, 2026-12-11: IDs, strings, bcdDevice and country code as it enumerates. Its four report descriptors are byte-identical to the X1P's, so they are reused. Not yet checked against a real RC1's IORegistry.",
+  "_source": "Topre's A0.12 application (C1HJ_verA012.rfb) running in tools/rc1-emu, 2026-12-11: IDs, strings, bcdDevice and country code as it enumerates. Its four report descriptors are byte-identical to the X1P's, so they are reused. Country code 15 on every interface confirmed on a real RC1 (analysis/realforce-rc1-jis/usb-scan-20261219.md).",
   "vid": "0x0853",
   "pid": "0x031a",
   "version": "0x0001",
@@ -8,9 +8,9 @@
   "manufacturer": "Topre",
   "interfaces": [
     {"n": 0, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input0.bin", "role": "boot keyboard", "country": 15},
-    {"n": 1, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input1.bin", "role": "NKRO + media"},
-    {"n": 2, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input2.bin", "role": "vendor 0xFF00/0x01, REALFORCE CONNECT"},
-    {"n": 3, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input3.bin", "role": "mouse + vendor 0xFFC1"}
+    {"n": 1, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input1.bin", "role": "NKRO + media", "country": 15},
+    {"n": 2, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input2.bin", "role": "vendor 0xFF00/0x01, REALFORCE CONNECT", "country": 15},
+    {"n": 3, "descriptor": "analysis/realforce-x1p-jp-tkl/report-descriptors/input3.bin", "role": "mouse + vendor 0xFFC1", "country": 15}
   ],
   "variants": {
     "updater": {

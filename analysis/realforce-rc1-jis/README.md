@@ -32,6 +32,7 @@ The RC1 looks like the same family on a different MCU (below).
 | `vrc1.md` | The virtual RC1: rules checked against A0.12 in `tools/rc1-emu`, and what is still a model |
 | `usb-scan-20261219.md`, `ioreg-usb-tree.txt`, `system-profiler-usb.txt`, `report-descriptors/` | Read-only USB scan of our unit (IORegistry only, nothing sent), 2026-12-19 |
 | `connect-online-remap-and-flash-20261211.md` | Topre's CONNECT ONLINE driven headless: a key remap (and restore) on the real X1P, stock and engineered firmware flashed to the virtual RC1 |
+| `connect-remap-passthrough-20261219.md` | CONNECT in a VM driving our real RC1 through the passthrough: one RAM-only remap (Fn+F5 → A), confirmed by key press |
 | `sources.md` | Every source, grouped |
 | `specs-and-reviews-notes.md` | Full spec, Fn combinations, CONNECT features, firmware history, review table, layout notes |
 | `teardown-and-regulatory-notes.md` | Teardown details, regulatory search log, related-model (R3/R3S/R4) hardware notes |

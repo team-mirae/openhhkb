@@ -22,8 +22,9 @@ and returns a synthetic ack instead of sending them to the device:
 
 | Env | Effect |
 |---|---|
-| (default) | config writes (Realforce `0xC2`/`0xC8`; on the HHKB Hybrid `0x03`, `0x04`, `0x07`, `0x08`, `0x86`) and firmware commands (`0xE0`–`0xE7`) are **blocked** |
-| `PASSTHROUGH_ALLOW_WRITES=1` | also forward config writes to the real keyboard |
+| (default) | config writes (Realforce `0xC2`/`0xC8`; on the HHKB Hybrid `0x03`, `0x04`, `0x07`, `0x08`, `0x86`) and firmware commands (`0xE0`–`0xE7`) are **blocked**. On the RC1 (`0853:031a`) it is an allowlist: only `0x01`, `0x02`, `0xC1`, `0xC3` reach the keyboard |
+| `PASSTHROUGH_ALLOW_WRITES=1` | also forward config writes to the real keyboard (RAM only: `C0 01` commit stays blocked) |
+| `PASSTHROUGH_ALLOW_COMMIT=1` | also forward `C0 01` (RAM→ROM commit, **permanent**). `C0 05`/`C0 06` (factory reset of a keymap surface) are never forwarded |
 | `PASSTHROUGH_ALLOW_FIRMWARE=1` | also forward firmware-flash commands — **DANGER: real flash** |
 | `FAKE_OLD_VERSION=1` | rewrite the `0x02` get-info reply to report an older firmware (re-enables a tool's update menu) |
 

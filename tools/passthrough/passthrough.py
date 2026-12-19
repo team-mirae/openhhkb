@@ -52,6 +52,21 @@ WRITE_CMDS = {0xC2, 0xC8}  # romWrite / romWrite2 (Realforce)
 # HHKB Hybrid (04fe:0022) config writes: 03 restore factory keymaps, 04 ConfirmKeymap, 07 ResetDIPSW (stores the
 # DIP state), 08 ResetSleepSetting, 86 SetKeymap.
 HHKB_WRITE_CMDS = {0x03, 0x04, 0x07, 0x08, 0x86}
+# REALFORCE RC1 (0853:031a): allowlist instead of a blocklist. Only these reach the real keyboard by default:
+# 01 appLaunchNotification, 02 get info, C1 ROM read, C3 RAM read. Everything else (C0 01 RAM->ROM commit,
+# C0 02/05/06, C4 RAM write, A1 LED, unknown commands) is a write until proven otherwise.
+RC1_READ_CMDS = {0x01, 0x02, 0xC1, 0xC3}
+# Never forwarded, whatever the switches say: C0 05 / C0 06 reset keymap surface A / B to factory on A0.12.
+# Request layout: aa aa <cmd> <param> <len> <data...>, so the C0 subcommand is byte 5.
+ALLOW_COMMIT = os.environ.get("PASSTHROUGH_ALLOW_COMMIT") == "1"
+
+
+def never_send(data):
+    if len(data) > 5 and data[2] == 0xC0 and data[5] in (0x05, 0x06):
+        return True
+    # C0 01 commits RAM to ROM (permanent). Needs its own switch even when writes are allowed, so a remap can be
+    # tried live in RAM and discarded (C0 02) without ever touching flash.
+    return len(data) > 5 and data[2] == 0xC0 and data[5] == 0x01 and not ALLOW_COMMIT
 
 
 def ssh_base():
@@ -69,6 +84,8 @@ def main():
     vid = int(profile["vid"], 16)
     pid = int(profile["pid"], 16)
     write_cmds = WRITE_CMDS | (HHKB_WRITE_CMDS if (vid, pid) == (0x04FE, 0x0022) else set())
+    if (vid, pid) == (0x0853, 0x031A):
+        write_cmds = set(range(256)) - RC1_READ_CMDS - FIRMWARE_CMDS
     capdir = ROOT / "analysis" / device / "captures"
     capdir.mkdir(parents=True, exist_ok=True)
     logpath = capdir / f"{dt.datetime.now():%Y%m%d-%H%M%S}-passthrough.jsonl"
@@ -105,8 +122,11 @@ def main():
 
     for iface in profile["interfaces"]:
         desc = (ROOT / iface["descriptor"]).read_bytes()
-        vm_send("\t".join(str(x) for x in ["DEV", iface["n"], profile["vid"], profile["pid"], profile["version"],
-                                           profile["location"], profile["product"], profile["manufacturer"], desc.hex()]))
+        fields = ["DEV", iface["n"], profile["vid"], profile["pid"], profile["version"],
+                  profile["location"], profile["product"], profile["manufacturer"], desc.hex()]
+        if "country" in iface:  # CONNECT reads the HID country code to pick the JIS/US layout
+            fields.append(iface["country"])
+        vm_send("\t".join(str(x) for x in fields))
     vm_send("GO")
     print(f"[passthrough] {device}: logging to {logpath.relative_to(ROOT)}", file=sys.stderr)
 
@@ -133,7 +153,7 @@ def main():
                 data = bytes.fromhex(f[4])
                 cmd_id = data[2] if len(data) > 2 else -1
                 blocked = (cmd_id in FIRMWARE_CMDS and not ALLOW_FIRMWARE) or \
-                          (cmd_id in write_cmds and not ALLOW_WRITES)
+                          (cmd_id in write_cmds and not ALLOW_WRITES) or never_send(data)
                 if blocked:
                     kind = "firmware" if cmd_id in FIRMWARE_CMDS else "write"
                     record("out-BLOCKED", data, note=f"{kind} cmd {cmd_id:#04x} not sent to real device")
