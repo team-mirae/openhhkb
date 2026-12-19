@@ -235,7 +235,7 @@ impl<'a> Proto<'a> {
     // --- firmware update -------------------------------------------------------------------------
     // E0 is checked against A0.12 in tools/rc1-emu: it acks, writes a boot record and resets about 4.8 s later.
     // E1–E3 run in Topre's bootloader, which is not in the .rfb: the framing below is REALFORCE CONNECT's, and
-    // a real X1P took it (A1.13, 2026-12-20); whether the RC1's bootloader does is UNVERIFIED.
+    // a real X1P (A1.13) and a real RC1 (A0.12) took it, both 2026-12-20.
 
     pub fn firmup_enter(&self) -> Result<()> {
         self.request(CMD_FIRMUP_MODE, &[], 3000)?;

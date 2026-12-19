@@ -4,13 +4,14 @@ Two parts, kept apart on purpose:
 
 - The application (Topre A0.12). Every reply here was read off Topre's own application running in
   tools/rc1-emu (2026-12-11), and tools/rc1-emu/difftest.py checks these rules against it, the ROM map's edit
-  commands (C2 writes, C0 01 save, C0 02 revert, C0 05/06 keymap reset) included. Nothing in this part has been
-  seen on a real RC1 yet.
-- The updater. Topre's bootloader (0x08000000-0x0800FFFF) is not in the .rfb, so nobody has seen it run. A0.12 in the
+  commands (C2 writes, C0 01 save, C0 02 revert, C0 05/06 keymap reset) included. The reads, a RAM remap and
+  CONNECT's settings traffic have since been seen on a real RC1 through tools/passthrough (2026-12-19).
+- The updater. Topre's bootloader (0x08000000-0x0800FFFF) is not in the .rfb, so its code has not been read. A0.12 in the
   emulator refuses E1-E3 and will not reach its main loop while E0's flag is set, so the receiver is in there. This part
   is a MODEL: the framing is REALFORCE CONNECT's (analysis/realforce-x1p-jp-tkl/connect-protocol.md), and the
   checks are the ones the .rfb container makes possible (CRC-16/MCRF4XX, the FMT2 footer's model tag). It accepts a
-  genuine C1HJ .rfb and refuses anything else. Confirm or correct it with a passthrough capture of a real update.
+  genuine C1HJ .rfb and refuses anything else. A real RC1 took openrealforce's E1-E3 on 2026-12-20 (same-version
+  A0.12, updater on 0853:031a), which fits this model; no update has been captured byte-for-byte through the proxy.
 
   request  AA AA <cmd> <param> <len> <data...>
   reply    55 55 <cmd> <status> 00 <len> <data...>

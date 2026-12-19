@@ -95,9 +95,10 @@ commands, same arguments, same output; what differs is below.
 cargo build --release    # -> target/release/openrealforce
 ```
 
-**Untested on hardware.** Every reply it relies on has been checked only against vrc1, the virtual RC1 that runs
-Topre's own A0.12 answers (`../analysis/realforce-rc1-jis/vrc1.md`). Anything that rests on Topre's bootloader is
-marked UNVERIFIED in the output.
+Tested on a real RC1 JIS (A0.12) and X1P (A1.13), 2026-12-20, including a same-version `firmware-flash` on each
+(`../analysis/realforce-rc1-jis/same-version-reflash-20261220.md`). vrc1, the virtual RC1 that runs Topre's own A0.12
+answers (`../analysis/realforce-rc1-jis/vrc1.md`), covers the rest. The RC1 US model's bootloader is still marked
+UNVERIFIED in the output.
 
 ## Model support
 
@@ -133,9 +134,9 @@ keymap (some third-party tools call it "reload").
 `firmware-flash --confirm` follows REALFORCE CONNECT: `E0` to the application, which restarts into Topre's
 bootloader about 5 s later; then `E1` (size and CRC-16 of the file after its first two bytes), `E2` (57-byte blocks;
 each reply echoes the block number, which is checked) and `E3`, then it waits for the application to come back.
-`E0` is checked against A0.12. **Everything after it is UNVERIFIED**: nobody has seen the RC1's bootloader run. It
-may enumerate under the application's IDs or under its own PID (the REALFORCE R3S updater uses `0853:0313`);
-openrealforce takes either, and refuses to go on if more than one candidate appears.
+This has been tested with a same-version re-flash on a real RC1 JIS (A0.12) and X1P (A1.13). On both, the
+bootloader kept the application's VID/PID. Other Topre updaters may use their own PID (the REALFORCE R3S updater
+uses `0853:0313`). openrealforce accepts either, and stops if more than one candidate appears.
 
 ## Testing without a keyboard
 

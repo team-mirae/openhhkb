@@ -33,6 +33,7 @@ The RC1 looks like the same family on a different MCU (below).
 | `usb-scan-20261219.md`, `ioreg-usb-tree.txt`, `system-profiler-usb.txt`, `report-descriptors/` | Read-only USB scan of our unit (IORegistry only, nothing sent), 2026-12-19 |
 | `connect-online-remap-and-flash-20261211.md` | Topre's CONNECT ONLINE driven headless: a key remap (and restore) on the real X1P, stock and engineered firmware flashed to the virtual RC1 |
 | `connect-remap-passthrough-20261219.md` | CONNECT in a VM driving our real RC1 through the passthrough: one RAM-only remap (Fn+F5 → A), confirmed by key press; Eco mode levels in block `0x34` |
+| `same-version-reflash-20261220.md` | openrealforce re-flashed A0.12 onto our RC1: Topre's updater stays on `0853:031a`, ROM unchanged |
 | `sources.md` | Every source, grouped |
 | `specs-and-reviews-notes.md` | Full spec, Fn combinations, CONNECT features, firmware history, review table, layout notes |
 | `teardown-and-regulatory-notes.md` | Teardown details, regulatory search log, related-model (R3/R3S/R4) hardware notes |
@@ -175,6 +176,6 @@ cannot be placed on the Fn layer itself [S, Topre R3 remap page].
    a start on charting which slot is which key.
 5. **Passthrough capture** with CONNECT (writes and `E0`–`E3` blocked), as done for the X1P: `tools/passthrough`,
    or `tools/connect-online` in proxy mode. Confirms everything vrc1 emulates without touching the firmware.
-6. Only after all of the above, and only with the owner's OK: `openrealforce` against the real RC1, starting with
-   `list`, `firmware-info` and `export`. Not `firmware-flash` (see `vrc1.md` for what is still a model).
+6. ~~`openrealforce` against the real RC1~~ Done 2026-12-20, including a same-version `firmware-flash` of A0.12
+   (`same-version-reflash-20261220.md`).
 7. **Teardown**: read the BT module can marking, the three sensing ICs, and look for SWD / BOOT0 pads.

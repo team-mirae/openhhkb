@@ -249,14 +249,14 @@ fn cmd_firmware_flash(api: &HidApi, device: &str, input: &std::path::Path, confi
         let _ = proto.session(true);
         println!("DRY RUN — image validated. Re-run with --confirm to flash.");
         println!(
-            "NOTE: E0 is checked against Topre's RC1 A0.12 application; E1–E3 go to Topre's bootloader, which \
-openrealforce has driven only on an X1P (A1.13). On the RC1 those steps are UNVERIFIED."
+            "NOTE: E1–E3 go to Topre's bootloader, which openrealforce has driven on an X1P (A1.13) and an RC1 \
+(A0.12), each with a same-version re-flash."
         );
         return Ok(());
     }
 
     eprintln!("WARNING: flashing firmware. This is irreversible and can brick the keyboard.");
-    if f.model != device::Model::RealforceX1P {
+    if !matches!(f.model, device::Model::RealforceX1P | device::Model::Rc1Jis) {
         eprintln!("WARNING: this model's bootloader steps (how it enumerates, E1–E3) are UNVERIFIED.");
     }
     if device::Power::BuiltInBattery == f.model.power() {
@@ -355,7 +355,7 @@ fn wait_gone(s: &Seen, secs: u64) -> Result<()> {
 }
 
 /// After E0: the keyboard back under its own PID, or under a Topre PID that no model claims (the R3S's updater uses
-/// its own PID, 0x0313, per ECK; the X1P's came back as 0x0322; for the RC1 this is UNVERIFIED). More than one candidate is refused.
+/// its own PID, 0x0313, per ECK; the X1P's came back as 0x0322 and the RC1 JIS's as 0x031a). More than one candidate is refused.
 fn wait_for_updater(before: &Seen, secs: u64) -> Result<(Link, Seen)> {
     poll(secs, |api, found| {
         let c: Vec<&Found> = found

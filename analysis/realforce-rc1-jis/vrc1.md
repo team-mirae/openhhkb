@@ -42,13 +42,15 @@ flash and compares four keymap blocks: 25/25 identical.
 - **C0 05** and **C0 06** reset surface A (ROM 64–79) and surface B (80–95) to the factory keymap, in RAM only.
   Third-party tools that send C0 05 after a write as a "reload" undo the write. Other C0 subcommands ack.
 
-## Model (nobody has seen it)
+## Model (partly confirmed)
 
-- The bootloader's **USB identity** in update mode (the profile's `updater` variant guesses the vendor interface
-  alone on the same VID/PID).
+- The bootloader's **USB identity** in update mode. The profile's `updater` variant keeps the same VID/PID, and a
+  real RC1 JIS did so during a same-version re-flash (`same-version-reflash-20261220.md`). Its interface layout in
+  update mode was not recorded.
 - Its **checks**: vrc1 refuses a wrong size at E1, out-of-order E2 blocks, and at E3 a stream whose CRC differs
   from E1's, an application whose CRC differs from the inner CRC, a missing `FMT2` footer, or a model tag that is
-  not `C1HJ`. Topre's bootloader may check less, more, or at different points (it could refuse a C1HK file at E1).
+  not `C1HJ`. Topre's bootloader may check less, more, or at different points (it could refuse a C1HK file at E1). A real RC1
+  accepted a genuine C1HJ A0.12 image; none of the refusals has been tried on it.
 - **Timings** in update mode: erase and write times, and how long it takes to come back after E3.
 - Whether it **clears the flag** before or after the write, and what it does if the write is interrupted.
 
@@ -58,7 +60,7 @@ Nobody has published an RC1 update capture or its bootloader. The closest work i
 (STM32L072, a generation earlier), from [ECK](https://github.com/jlpoltrack/ECK) (`docs/r3s-hardware.md`), [TopreRT](https://github.com/rocketman2654/TopreRT) and [r3s-rapid-trigger](https://github.com/unagiattack/r3s-rapid-trigger):
 
 - Topre's updater sits in Bank 1 (`0x08000000`) and speaks the same E0-E3 protocol, but **enumerates under its own
-  PID, `0x0313`**, not the keyboard's. vrc1's `updater` variant keeps `0x031A`; on the RC1 it may well differ.
+  PID, `0x0313`**, not the keyboard's. vrc1's `updater` variant keeps `0x031A`, and the real RC1 JIS's updater does too.
 - It **accepted images that are not Topre's** (ECK's firmware, patched stock images) when both CRC-16s and Topre's
   trailer were right: no signature. That matches vrc1's checks.
 - ECK installed a temporary Bank 2 image through Topre's updater that jumps to ST's ROM DFU loader, and read the

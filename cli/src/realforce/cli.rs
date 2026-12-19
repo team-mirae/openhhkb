@@ -83,7 +83,7 @@ pub enum Command {
         confirm: bool,
     },
 
-    /// Flash a firmware .rfb file (writes firmware; needs --confirm). The bootloader steps are UNVERIFIED on the RC1.
+    /// Flash a firmware .rfb file (writes firmware; needs --confirm).
     FirmwareFlash {
         #[arg(long, value_name = "SELECTOR", help = DEVICE_HELP)]
         device: String,

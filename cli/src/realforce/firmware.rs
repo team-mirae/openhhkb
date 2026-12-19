@@ -17,7 +17,8 @@
 //! The update is CONNECT's: E0 to the application, then E1 (size + CRC of `file[2:]`), E2 (`file[2:]` in 57-byte
 //! blocks) and E3 to Topre's bootloader. That bootloader is not in the `.rfb`. Verified on a real X1P (same-version
 //! A1.13 re-flash, 2026-12-20: its updater enumerated as `0853:0322`, took E1–E3 and restarted into A1.13 with ROM
-//! unchanged). UNVERIFIED on the RC1; `tools/responder/rules/realforce-rc1-jis.py` models the RC1's.
+//! unchanged) and on a real RC1 (same-version A0.12 re-flash, 2026-12-20: its updater stayed on `0853:031a`, took
+//! E1–E3 and restarted into A0.12 with ROM unchanged).
 
 use anyhow::{bail, Result};
 
@@ -120,7 +121,7 @@ pub fn plan_flash(bytes: &[u8], device_model: &str, confirm: bool) -> Result<Fla
     Ok(FlashPlan { rfb, confirmed: confirm })
 }
 
-/// E1–E3 to a keyboard that is running Topre's bootloader (after E0). Verified on the X1P; UNVERIFIED on the RC1.
+/// E1–E3 to a keyboard that is running Topre's bootloader (after E0). Verified on the X1P and the RC1.
 pub fn send_to_updater(proto: &Proto, bytes: &[u8], mut progress: impl FnMut(usize, usize)) -> Result<()> {
     let stream = &bytes[2..];
     let status = proto.firmup_start(stream.len() as u32, crc16(stream))?;
