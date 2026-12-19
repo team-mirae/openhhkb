@@ -56,8 +56,35 @@ The saved copy (`C1 34` in the read-only dump taken before this test) is `04 00 
 Eco mode off. The test ended on Disable, which wrote back `04 00 …`, so the keyboard was left as it was found.
 The settings for Lv4 - Custom (the "Custom" button) were not opened.
 
+## Rename (Device panel, SLOT1 Edit)
+
+Renaming the keyboard sends one `C2` write to block `0x29`: 1 block byte and 32 bytes of null-padded ASCII.
+
+| t (s) | Sent | Reply |
+|---|---|---|
+| 1776.793 | `aa aa c2 00 21 29` + `IKAROSU` | `55 55 c2 00 …` (OK) |
+| 1795.886 | `aa aa c2 00 21 29` + `RC1` | `55 55 c2 00 …` (OK) |
+
+The name went back to `RC1`. No `C0 01` was sent, so flash was not touched by the rename. CONNECT never read the
+name back while it was `IKAROSU`, so whether the RAM copy changed is not confirmed. CONNECT reads the name with
+`C1` (ROM), not `C3`: blocks `0x28`–`0x2c` all reply `RC1` (`55 55 c1 00 00 20 52 43 31 …`), while RAM block
+`0x29` (`C3`) holds unrelated 16-bit values. So `C2 0x29` writes something that `C1 0x28` reads back; the block
+numbering between `C1`/`C2`/`C3` is not yet understood.
+
+## Heatmap reset
+
+The Heatmap panel's Reset sends `aa aa c0 00 01 07` (`C0` subcommand `07`), reply `55 55 c0 00 …` (OK), at
+t=1817.417. The keystroke counts were cleared, with the user's OK. The guard forwarded it because it blocks only
+`C0 01`, `05` and `06`; other `C0` subcommands go through once writes are allowed. Whether `C0 07` erases flash is
+unknown.
+
+The guard has since been tightened: with writes allowed, only `C0 02` goes through, and any other `C0`
+subcommand has to be named in `PASSTHROUGH_ALLOW_C0` (see `tools/passthrough/README.md`).
+
 ## Not confirmed yet
 
 - Which Topre function each `0x10xx` code stands for, and the full slot order in blocks 64–79.
 - Whether CONNECT sends `C0 01` itself after a remap, or only when Save is pressed. Here it sent nothing; the guard
   would have logged it.
+- Whether `C2 0x29` changed the name in RAM, and how `C1`, `C2` and `C3` block numbers map to each other.
+- Whether `C0 07` (heatmap reset) writes flash.

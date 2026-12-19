@@ -59,14 +59,26 @@ RC1_READ_CMDS = {0x01, 0x02, 0xC1, 0xC3}
 # Never forwarded, whatever the switches say: C0 05 / C0 06 reset keymap surface A / B to factory on A0.12.
 # Request layout: aa aa <cmd> <param> <len> <data...>, so the C0 subcommand is byte 5.
 ALLOW_COMMIT = os.environ.get("PASSTHROUGH_ALLOW_COMMIT") == "1"
+# Other C0 subcommands, as comma-separated hex (e.g. "07" for CONNECT's heatmap reset). Each one needs naming here;
+# with writes allowed, only C0 02 (discard RAM changes) goes through without it.
+ALLOW_C0 = {int(x, 16) for x in os.environ.get("PASSTHROUGH_ALLOW_C0", "").split(",") if x.strip()}
 
 
 def never_send(data):
-    if len(data) > 5 and data[2] == 0xC0 and data[5] in (0x05, 0x06):
+    if len(data) < 3 or data[2] != 0xC0:
+        return False
+    if len(data) <= 5:
+        return True  # C0 with no subcommand: unknown, so blocked
+    sub = data[5]
+    if sub in (0x05, 0x06):
         return True
+    if sub == 0x02:
+        return False
     # C0 01 commits RAM to ROM (permanent). Needs its own switch even when writes are allowed, so a remap can be
     # tried live in RAM and discarded (C0 02) without ever touching flash.
-    return len(data) > 5 and data[2] == 0xC0 and data[5] == 0x01 and not ALLOW_COMMIT
+    if sub == 0x01:
+        return not ALLOW_COMMIT
+    return sub not in ALLOW_C0
 
 
 def ssh_base():
