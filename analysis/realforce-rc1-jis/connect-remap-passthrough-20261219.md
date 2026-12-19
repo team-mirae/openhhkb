@@ -39,6 +39,23 @@ CONNECT's Undo button asks "Are you sure you want to discard changes?". On OK it
 it does on Connect. The re-read of `C1 4f` (t=567.43) shows slot 3 back at `0000`, so RAM was reloaded from the saved
 flash copy.
 
+## Eco mode (Wireless panel)
+
+Each choice in CONNECT's Eco mode menu sends one `C2` write to **block `0x34` (52)**. The value is in byte 0 and the
+other 31 bytes are zero. No `C0` was sent, so every change stayed in RAM.
+
+| Menu item | `C2 00 21 34 …` byte 0 |
+|---|---|
+| Lv1 - LED ON / POWER OFF 15Mins | `00` |
+| Lv2 - LED ON / POWER OFF 30Mins | `01` |
+| Lv3 - LED ON / POWER OFF 45Mins | `02` |
+| Lv4 - Custom | `03` |
+| Disable Ecomode | `04` |
+
+The saved copy (`C1 34` in the read-only dump taken before this test) is `04 00 …`, so this RC1's saved setting is
+Eco mode off. The test ended on Disable, which wrote back `04 00 …`, so the keyboard was left as it was found.
+The settings for Lv4 - Custom (the "Custom" button) were not opened.
+
 ## Not confirmed yet
 
 - Which Topre function each `0x10xx` code stands for, and the full slot order in blocks 64–79.
