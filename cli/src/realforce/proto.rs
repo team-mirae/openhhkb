@@ -12,7 +12,7 @@
 //! | `C1` | ROM block read: `[block]` -> 32 bytes   | A0.12 (192 blocks) |
 //! | `C2` | ROM block write: `[block]` + 32 bytes (into RAM until C0 01) | A0.12 (tools/rc1-emu) |
 //! | `C3` | RAM block read: `[block]` -> live data  | A0.12 (161 blocks) |
-//! | `E0`–`E3` | firmware update                   | CONNECT; E0 on A0.12; E1–E3 are Topre's bootloader (UNVERIFIED) |
+//! | `E0`–`E3` | firmware update                   | CONNECT; E0 on A0.12; E1–E3 are Topre's bootloader (X1P only) |
 //!
 //! See `analysis/realforce-rc1-jis/` and `analysis/realforce-x1p-jp-tkl/connect-protocol.md`.
 
@@ -235,7 +235,7 @@ impl<'a> Proto<'a> {
     // --- firmware update -------------------------------------------------------------------------
     // E0 is checked against A0.12 in tools/rc1-emu: it acks, writes a boot record and resets about 4.8 s later.
     // E1–E3 run in Topre's bootloader, which is not in the .rfb: the framing below is REALFORCE CONNECT's, and
-    // whether the RC1's bootloader takes it is UNVERIFIED.
+    // a real X1P took it (A1.13, 2026-12-20); whether the RC1's bootloader does is UNVERIFIED.
 
     pub fn firmup_enter(&self) -> Result<()> {
         self.request(CMD_FIRMUP_MODE, &[], 3000)?;

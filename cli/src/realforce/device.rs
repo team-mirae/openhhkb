@@ -55,10 +55,17 @@ impl Model {
         }
     }
 
-    /// Whether openrealforce speaks the configuration/firmware protocol for this model. Only the RC1, whose memory
-    /// map and A0.12 application are analysed in `analysis/realforce-rc1-jis/`; the rest are detect-only.
+    /// Whether openrealforce speaks the configuration protocol for this model (keymaps and RAM settings). Only the
+    /// RC1, whose memory map and A0.12 application are analysed in `analysis/realforce-rc1-jis/`.
     pub fn full_support(&self) -> bool {
         matches!(self, Model::Rc1Jis | Model::Rc1Us)
+    }
+
+    /// Whether `firmware-info` and `firmware-flash` work with this model: the RC1, and the X1P, whose `.rfb` and
+    /// update commands (E0–E3, `analysis/realforce-x1p-jp-tkl/connect-protocol.md`) are CONNECT's same ones. Its
+    /// keymap layout is not mapped, so the configuration commands stay RC1-only.
+    pub fn firmware_support(&self) -> bool {
+        self.full_support() || matches!(self, Model::RealforceX1P)
     }
 
     /// What powers the keyboard. This decides whether unplugging USB restarts it.
@@ -231,6 +238,17 @@ pub fn require_full_support(f: &Found) -> Result<()> {
     if !f.model.full_support() {
         bail!(
             "{} ({}) is detect-only in this version; configuration/firmware commands support the REALFORCE RC1",
+            f.model.label(),
+            f.id()
+        );
+    }
+    Ok(())
+}
+
+pub fn require_firmware_support(f: &Found) -> Result<()> {
+    if !f.model.firmware_support() {
+        bail!(
+            "{} ({}) is detect-only in this version; firmware commands support the REALFORCE RC1 and X1P",
             f.model.label(),
             f.id()
         );

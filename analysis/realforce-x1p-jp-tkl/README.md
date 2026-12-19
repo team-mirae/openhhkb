@@ -22,6 +22,7 @@ queries on Linux).
 | `captures/20261116-235328.jsonl`, `captures/20261117-000621.jsonl` | CONNECT against the virtual X1P (`tools/responder`) |
 | `live-reads-20261211.md`, `captures/x1p-live-20261211-reads.json` | Live read-only queries (`02`, `C1`, `C3`) on Linux, 2026-12-11 |
 | [`../realforce-rc1-jis/connect-online-remap-and-flash-20261211.md`](../realforce-rc1-jis/connect-online-remap-and-flash-20261211.md) | One key remapped through CONNECT ONLINE and restored (not saved), read back identical, 2026-12-11 |
+| `same-version-reflash-20261220.md` | A1.13 re-flashed onto the X1P with `openrealforce firmware-flash`; ROM identical afterwards, 2026-12-20 |
 
 Not captured by this scan (not cached by macOS): endpoint descriptors and the raw configuration descriptor. Both
 were read later from sysfs on Linux (`live-reads-20261211.md`).

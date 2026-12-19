@@ -11,7 +11,8 @@ use std::path::PathBuf;
     about = "Open remapper / updater for REALFORCE (Topre) keyboards, with openhhkb's commands",
     long_about = "Stateless CLI: pass --device (and all options) on every command. \
 Run `openrealforce list` to see connected keyboards and their selectors. \
-Configuration and firmware commands support the REALFORCE RC1; other Topre models are detect-only."
+Configuration commands support the REALFORCE RC1; firmware commands support the RC1 and X1P; \
+other Topre models are detect-only."
 )]
 pub struct Cli {
     #[command(subcommand)]

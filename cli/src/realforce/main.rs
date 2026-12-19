@@ -2,7 +2,8 @@
 //!
 //! Same commands and arguments as `openhhkb`, speaking Topre's R3-generation memory-map protocol
 //! (`analysis/realforce-rc1-jis/`). Stateless: every command carries its own `--device` and options. Only the
-//! REALFORCE RC1 is supported for configuration/firmware; other Topre models are detect-only (`list`). Where an
+//! REALFORCE RC1 is supported for configuration and firmware, the X1P for firmware only; other Topre models are
+//! detect-only (`list`). Where an
 //! HHKB feature has no REALFORCE counterpart, the command says so.
 
 mod cli;
@@ -16,7 +17,7 @@ use clap::Parser;
 use hidapi::HidApi;
 
 use cli::{Cli, Command, Format, Layer};
-use device::{discover, open, require_full_support, resolve, Found, Link, Model};
+use device::{discover, open, require_firmware_support, require_full_support, resolve, Found, Link, Model};
 use keymap::Profile;
 use proto::Proto;
 
@@ -66,7 +67,13 @@ fn cmd_list(api: &HidApi) -> Result<()> {
             f.id(),
             if f.virtual_gen.is_some() { format!("{} (virtual)", f.model.label()) } else { f.model.label().into() },
             if f.serial.is_empty() { "-" } else { &f.serial },
-            if f.model.full_support() { "full" } else { "detect-only" },
+            if f.model.full_support() {
+                "full"
+            } else if f.model.firmware_support() {
+                "firmware"
+            } else {
+                "detect-only"
+            },
         );
     }
     Ok(())
@@ -82,7 +89,7 @@ fn cmd_firmware_info(api: &HidApi, device: &str) -> Result<()> {
         f.product,
         if f.serial.is_empty() { "-" } else { &f.serial }
     );
-    if !f.model.full_support() {
+    if !f.model.firmware_support() {
         println!("(detect-only model: no protocol-level info in this version)");
         return Ok(());
     }
@@ -103,14 +110,17 @@ fn cmd_firmware_info(api: &HidApi, device: &str) -> Result<()> {
             if let Ok(b) = proto.rom_read(proto::ROM_BOOT) {
                 println!("app CRC (ROM 191): {:#06x}", u16::from_be_bytes([b[2], b[3]]));
             }
-            if let Ok(d) = proto.ram_read(proto::RAM_FUNCTIONS) {
-                println!("functions (RAM 157): {}", hex(&d));
-            }
-            if let Ok(d) = proto.ram_read(proto::RAM_SLOT) {
-                println!("active slot (RAM 158): {}", hex(&d));
-            }
-            if let Ok(d) = proto.ram_read(proto::RAM_BATTERY) {
-                println!("battery (RAM 159): {}", hex(&d));
+            // RAM 157–159 are the RC1's (A0.12) layout; the X1P's RAM map is not charted.
+            if f.model.full_support() {
+                if let Ok(d) = proto.ram_read(proto::RAM_FUNCTIONS) {
+                    println!("functions (RAM 157): {}", hex(&d));
+                }
+                if let Ok(d) = proto.ram_read(proto::RAM_SLOT) {
+                    println!("active slot (RAM 158): {}", hex(&d));
+                }
+                if let Ok(d) = proto.ram_read(proto::RAM_BATTERY) {
+                    println!("battery (RAM 159): {}", hex(&d));
+                }
             }
         }
         println!("raw info        : {}", info.raw_hex);
@@ -214,7 +224,7 @@ not in the .rfb, and whether the board exposes STM32 ROM DFU is unknown)"
 fn cmd_firmware_flash(api: &HidApi, device: &str, input: &std::path::Path, confirm: bool) -> Result<()> {
     let found = discover(api);
     let f = resolve(&found, device)?;
-    require_full_support(f)?;
+    require_firmware_support(f)?;
     let bytes = std::fs::read(input).with_context(|| format!("reading {}", input.display()))?;
 
     let link = open(api, f)?;
@@ -239,14 +249,16 @@ fn cmd_firmware_flash(api: &HidApi, device: &str, input: &std::path::Path, confi
         let _ = proto.session(true);
         println!("DRY RUN — image validated. Re-run with --confirm to flash.");
         println!(
-            "NOTE: E0 is checked against Topre's A0.12; E1–E3 go to Topre's bootloader, which nobody has seen run \
-on an RC1. Those steps are UNVERIFIED."
+            "NOTE: E0 is checked against Topre's RC1 A0.12 application; E1–E3 go to Topre's bootloader, which \
+openrealforce has driven only on an X1P (A1.13). On the RC1 those steps are UNVERIFIED."
         );
         return Ok(());
     }
 
     eprintln!("WARNING: flashing firmware. This is irreversible and can brick the keyboard.");
-    eprintln!("WARNING: the RC1's bootloader steps (how it enumerates, E1–E3) are UNVERIFIED.");
+    if f.model != device::Model::RealforceX1P {
+        eprintln!("WARNING: this model's bootloader steps (how it enumerates, E1–E3) are UNVERIFIED.");
+    }
     if device::Power::BuiltInBattery == f.model.power() {
         eprintln!(
             "WARNING: this keyboard has a built-in battery, so if the update stalls, unplugging will not restart it."
@@ -343,7 +355,7 @@ fn wait_gone(s: &Seen, secs: u64) -> Result<()> {
 }
 
 /// After E0: the keyboard back under its own PID, or under a Topre PID that no model claims (the R3S's updater uses
-/// its own PID, 0x0313, per ECK; for the RC1 this is UNVERIFIED). More than one candidate is refused.
+/// its own PID, 0x0313, per ECK; the X1P's came back as 0x0322; for the RC1 this is UNVERIFIED). More than one candidate is refused.
 fn wait_for_updater(before: &Seen, secs: u64) -> Result<(Link, Seen)> {
     poll(secs, |api, found| {
         let c: Vec<&Found> = found
