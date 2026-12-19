@@ -30,6 +30,7 @@ ground rule ([`../CLAUDE.md`](../CLAUDE.md)), none of these is turned on without
 | [`rc1-emu/`](rc1-emu/) | Emulator of the RC1's STM32L433 that runs Topre's A0.12 application from the official `.rfb`, and the checks that tie vrc1 (`responder/rules/realforce-rc1-jis.py`) to it. Never talks to a real keyboard. |
 | [`realforce-read/`](realforce-read/) | Read-only queries (`02`, `C1`, `C3`) to a real REALFORCE's vendor interface on Linux; any other command is refused. |
 | [`connect-online/`](connect-online/) | Topre's REALFORCE CONNECT ONLINE in headless Chrome with a WebHID shim, against the virtual RC1 or a logging proxy to a real REALFORCE (firmware commands always refused, writes behind a switch). |
+| [`sensing-compare/`](sensing-compare/) | Drives the key sensing of HHKB Hybrid A2.49, RC1 A0.12 and ikarosu-rc1 in their emulators with the same synthetic typing (travel model, noise, drift) and measures actuation, release, latency and chatter. Write-up: [analysis/sensing-comparison.md](../analysis/sensing-comparison.md). |
 
 ## Typical setups
 

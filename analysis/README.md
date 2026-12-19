@@ -24,6 +24,12 @@ reproduced.
 | [`realforce-x1p-jp-tkl/`](realforce-x1p-jp-tkl/) | REALFORCE X1P JP TKL (`0853:0322`): USB scan, the REALFORCE CONNECT protocol and CRC, live read-only queries of the config map and per-key sensor values | Real keyboard (reads, and one remap that was restored) |
 | [`realforce-compact/`](realforce-compact/) | RealForce Compact (`0853:0200`): USB scan. One boot-keyboard interface and no configuration channel | Passive scan |
 
+## Cross-cutting
+
+| Path | What | Evidence |
+|---|---|---|
+| [`sensing-comparison.md`](sensing-comparison.md) | How HHKB Hybrid A2.49, RC1 A0.12 and ikarosu-rc1 turn the key sensor into press and release: thresholds, hysteresis, baseline learning, sampling and debounce, measured with the same synthetic typing | Emulation, with sensor statistics from our RC1 and the Hybrid's EEPROM and readings |
+
 ## What is shared, and what is not
 
 - **HHKB Professional Hybrid and current REALFORCE (X1P, RC1):** the same boot-keyboard and vendor-interface report
