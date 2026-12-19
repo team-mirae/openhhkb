@@ -30,7 +30,9 @@ The RC1 has a built-in battery, so unplugging it would not have restarted a stal
 - The `0x02` reply and all 192 ROM blocks are byte-identical to the pre-flash dump, so the keymap and settings
   survived.
 - 84 of 161 RAM blocks differ. These hold live data that also changes between two dumps with no flash.
-- The user checked the keyboard over USB: typing, the Fn layer and the status LED work. Bluetooth not yet checked. The RC1 has no backlight
+- The user checked the keyboard over USB: typing, the Fn layer and the status LED work.
+- Bluetooth also works: paired to slot 1 (Fn+P, Fn+1), macOS lists it as `RC1_1`, a BLE HID keyboard with the same
+  VID/PID as over USB (`0853:031a`) and 100% battery. The RC1 has no backlight
   or RGB lighting, only the one status LED (as in `README.md`).
 
 ## What this settles
