@@ -1,4 +1,9 @@
-<p align="center"><img src="brand/koil.svg" width="140" alt="Koil, the openhhkb mascot"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/koil-on-ink.svg">
+    <img src="brand/koil.svg" width="140" alt="Koil, the openhhkb mascot">
+  </picture>
+</p>
 
 # openhhkb
 
