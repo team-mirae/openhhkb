@@ -85,3 +85,5 @@ tools. REALFORCE firmware updates are applied through REALFORCE CONNECT.
 ## License
 
 [CC0 1.0 Universal](LICENSE) — dedicated to the public domain.
+
+Except [`brand/`](brand/): the Koil mascot and coil mark are © Mirae Research, usable unchanged for any purpose (commercial included, no credit needed) but not modifiable. See [BRAND.md](BRAND.md).
