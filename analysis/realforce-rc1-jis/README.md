@@ -34,6 +34,8 @@ The RC1 looks like the same family on a different MCU (below).
 | `connect-online-remap-and-flash-20261211.md` | Topre's CONNECT ONLINE driven headless: a key remap (and restore) on the real X1P, stock and engineered firmware flashed to the virtual RC1 |
 | `connect-remap-passthrough-20261219.md` | CONNECT in a VM driving our real RC1 through the passthrough: one RAM-only remap (Fn+F5 → A), confirmed by key press; Eco mode levels in block `0x34` |
 | `same-version-reflash-20261220.md` | openrealforce re-flashed A0.12 onto our RC1: Topre's updater stays on `0853:031a`, ROM unchanged |
+| `live-reads-20261220.md` | Live key-sensor reads on our RC1 while typing: thresholds, span learning, release lag |
+| `prior-art.md` | Open firmware, research and patents on Topre/EC sensing, with licences, for credit |
 | `sources.md` | Every source, grouped |
 | `specs-and-reviews-notes.md` | Full spec, Fn combinations, CONNECT features, firmware history, review table, layout notes |
 | `teardown-and-regulatory-notes.md` | Teardown details, regulatory search log, related-model (R3/R3S/R4) hardware notes |

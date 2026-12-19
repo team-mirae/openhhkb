@@ -21,3 +21,8 @@ tools/connect-online/logs/
 tools/connect-online/vrc1/
 tools/connect-online/profile-*/
 tools/connect-online/ALLOW_WRITES
+
+# Python caches
+__pycache__/
+# Live key-sensor reads from a real keyboard (rflive.py)
+analysis/**/live-*.jsonl

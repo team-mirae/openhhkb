@@ -20,12 +20,23 @@ own A0.12 application running in `tools/rc1-emu`**. No real RC1 has been seen ye
 
 ## Emulated (Topre's application did this)
 
-- **02** answers `C1HJ0000` + `0a 00 01 02`. **01** and **C0** ack. **C1** and **C3** return 32-byte ROM blocks and
-  live RAM blocks of varying length (24 bytes for blocks 0–1, 1 byte for 157 and 160, and so on).
+- **02** answers `C1HJ0000` + `0a 00 01 02`. The model name is the first 8 bytes of the factory block at
+  `0x08030000` (the same bytes `C1 00` returns); when that page is blank, the application falls back to a built-in
+  `C1HJ0000`. Seeding the page with `C1HJ53 13 03`, which is what our real RC1 returns, makes the emulated `02` answer
+  `C1HJ53 13 03` too; the same bytes 16 bytes into the page are ignored (2026-12-20).
+- **01** and **C0** ack. **C1** and **C3** return 32-byte ROM blocks and live RAM blocks of varying length
+  (24 bytes for blocks 0–1, 1 byte for 157 and 160, and so on).
 - **E1, E2, E3, 03, 05, 10, 99** each come back with their own command byte and status 1: the application has no
   update receiver.
 - **E0** acks, writes a journaled 32-byte boot record at `0x08030800` with byte 2 = 1, arms a 500-count software
-  timer and calls `NVIC_SystemReset` about 4.8 s later.
+  timer and calls `NVIC_SystemReset` about 4.8 s later. On a blank record page the record is
+  `00 00 01 00`, 26 zero bytes, then `03 fb`. The page holds 32-byte slots; which slot Topre's bootloader reads when
+  there are several is not known.
+- **First start with blank settings** leaves `0x08030000` (factory block), `0x08030800` (boot record, until E0) and
+  `0x08031800` empty, writes a 32-byte record at `0x08031000`, and fills the 27 pages from `0x08032000` to
+  `0x0803F800`. Those are two copies of 14 pages each (`0x08032000` and `0x08039000`), each with a `Macro1` page
+  second. Nothing was seen using `0x08031800`, but only start-up and keymap saves were run; Bluetooth, eco and
+  battery paths were not.
 - **After that reset, the application will not run while the flag is set.** It enumerates again as `0853:031A`,
   but never reaches its main loop, and the vendor OUT endpoint stays NAK. With the record page erased, the same
   restart comes up normally in 5.2 s. So the update receiver must be in the bootloader at `0x08000000`, which reads
@@ -42,6 +53,25 @@ flash and compares four keymap blocks: 25/25 identical.
 - **C0 05** and **C0 06** reset surface A (ROM 64–79) and surface B (80–95) to the factory keymap, in RAM only.
   Third-party tools that send C0 05 after a write as a "reload" undo the write. Other C0 subcommands ack.
 
+### Command sweep (2026-12-20, *emulated*)
+
+Every command byte 00–FF was sent to A0.12 in `tools/rc1-emu` with a few parameter/payload combinations, then
+every answering command with all 256 parameter values and all 256 first payload bytes (about 8,700 requests; E0 left
+out). A0.12 answers **01, 02, A0–A2, A4–A7, C0–C5** and refuses everything else with `55 55 cmd 01`.
+
+- **A0–A2, A4–A7** acknowledge with no payload, no flash write and no pin change for every parameter and payload
+  byte. They are most likely the Bluetooth-module group; the emulator has no module, so their effect is unseen.
+- **C4** acknowledges and changes nothing. **C5** returns the same 24-byte live key record as C3 for blocks 0–127
+  and refuses 128 and up.
+- **C1** ignores the parameter byte; a block of 192 or more returns 32 zero bytes, not a refusal (vrc1's rule that
+  refuses it is wrong). **C3** blocks 128–143 return short records, 152, 154 and 156 small ones, the rest of
+  144–255 nothing.
+- **02** ignores its payload; with parameter 0 the emulator once answered like 01 (not reproduced since).
+- Only three requests write flash: **C0 01** (the settings page at `0x08030000`), **C2 on block 190** (the journal
+  at `0x08031000`) and **C2 on block 191** (the boot record at `0x08030800`, which arms the updater as E0 does).
+  Every other flash write seen in the sweep was A0.12's first-boot setup right after a fresh emulated start; each
+  one was re-run on a settled emulator and wrote nothing.
+
 ## Model (partly confirmed)
 
 - The bootloader's **USB identity** in update mode. The profile's `updater` variant keeps the same VID/PID, and a
@@ -53,6 +83,10 @@ flash and compares four keymap blocks: 25/25 identical.
   accepted a genuine C1HJ A0.12 image; none of the refusals has been tried on it.
 - **Timings** in update mode: erase and write times, and how long it takes to come back after E3.
 - Whether it **clears the flag** before or after the write, and what it does if the write is interrupted.
+- Whether it **checks the application's CRC on every start** or only at E3. If on every start, custom firmware must
+  never write inside the 128 KB application area (`0x08010000–0x0802FFFF`), or the keyboard would stay in the
+  updater until re-flashed.
+- Whether **E1 erases anything outside the application area**, such as the settings pages from `0x08030000`.
 
 ## What the R3S work suggests (2026-12-11)
 

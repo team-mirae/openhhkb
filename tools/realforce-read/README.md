@@ -24,3 +24,10 @@ Used on 2026-12-11 against a real REALFORCE X1P JP TKL (A1.13):
 
 The logs hold the keyboard's own settings (keymaps, profile names, a unit number in ROM block 2). Keep raw logs out of
 git; mask the unit number before committing anything derived from them, as was done for the X1P.
+
+## rflive.py (macOS, RC1 A0.12)
+
+Live key-sensor reads through `../passthrough/hidbridge`: only `02` and `C3`, refused otherwise by an assert. One
+read takes about 16 ms, so it watches one key closely (`one SLOT SECONDS`) or a few keys at a time
+(`all SECONDS 60,18,30`). C3 block n is key number n + 1 (pressed flag, raw ADC count, rest, span). Logs go to
+`analysis/<device>/captures/live-*.jsonl`, which is git-ignored. Results: `../../analysis/realforce-rc1-jis/live-reads-20261220.md`.
