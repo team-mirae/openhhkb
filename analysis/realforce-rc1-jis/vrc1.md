@@ -11,7 +11,7 @@ own A0.12 application running in `tools/rc1-emu`**. No real RC1 has been seen ye
 | Check | Result |
 |---|---|
 | Application replies, rules vs A0.12: 01, 02, C0, ROM blocks 0–191, RAM blocks 0–160, seven refused commands | 363/363 identical (`difftest.py`, with the dumped defaults) |
-| E0 | Same ack; the emulated board resets 4.84 s later with the update flag set |
+| E0 | Same ack; the emulated board resets 0.5 s later with the update flag set (4.84 s before the gauge and radio were modelled) |
 | `C1HJ_verA012.rfb` through CONNECT's sequence | Accepted: E1, 2301 E2 blocks, E3, back as the application reporting `C1HJ0000 0a 00 01 02` |
 | `C1HK_verA012.rfb` (US layout) | Refused at E3 on the model tag; stays in the updater |
 | One flipped byte | Refused at E3 on the application CRC (`0xab3e` vs inner `0xe7da`) |

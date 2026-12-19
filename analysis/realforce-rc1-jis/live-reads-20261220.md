@@ -31,3 +31,7 @@ Nothing was written. Raw logs are in `captures/live-*.jsonl` (git-ignored).
 - **Releases lag.** In 23 of about 400 releases the key was still reported pressed in a read where raw − rest was
   already 20–215 counts below the release line; the next read always showed it released. No press lagged. This fits
   A0.12 holding a release for a short window (the spec says two samples); the window was not measured further.
+  *Emulated (tools/rc1-emu, 2026-12-20)*: A0.12 converts each key every 4 ms, decides on a sample about a pass
+  later and releases after two consecutive released decisions, so the state flips 8-16 ms (mean 14) after the
+  first sample below the line while C3's raw word is already the latest conversion. With our stroke shapes and
+  16 ms reads that gives 24 of 394 releases lagging, 21-238 counts below (median 122), and no press lag.
