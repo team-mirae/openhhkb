@@ -28,8 +28,10 @@ own A0.12 application running in `tools/rc1-emu`**. No real RC1 has been seen ye
   (24 bytes for blocks 0–1, 1 byte for 157 and 160, and so on).
 - **E1, E2, E3, 03, 05, 10, 99** each come back with their own command byte and status 1: the application has no
   update receiver.
-- **E0** acks, writes a journaled 32-byte boot record at `0x08030800` with byte 2 = 1, arms a 500-count software
-  timer and calls `NVIC_SystemReset` about 4.8 s later. On a blank record page the record is
+- **E0** acks, writes a journaled 32-byte boot record at `0x08030800` with byte 2 = 1, arms a 500 ms software
+  timer and calls `NVIC_SystemReset` 0.5 s later in the emulator (2026-12-20). The 4.8 s measured before came from a
+  main loop stalled by HAL timeouts on the fuel gauge and radio the emulator did not have; with both modelled
+  the countdown runs at its nominal rate. Not timed on hardware. On a blank record page the record is
   `00 00 01 00`, 26 zero bytes, then `03 fb`. The page holds 32-byte slots; which slot Topre's bootloader reads when
   there are several is not known.
 - **First start with blank settings** leaves `0x08030000` (factory block), `0x08030800` (boot record, until E0) and

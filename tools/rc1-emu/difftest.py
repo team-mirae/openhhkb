@@ -7,7 +7,7 @@
 Boots A0.12, waits out its Bluetooth bring-up, sends every application command the rules answer (01, 02, C0, all
 192 ROM blocks, all 161 RAM blocks, commands it refuses, E0), and compares each reply byte for byte with what the
 rules give. It then edits the ROM map (C2 writes, C0 01 save, C0 02 revert, C0 05/06 keymap reset) and checks what a
-restart keeps. Then it checks that E0 resets the board about 5 s later with the update flag set in the boot record.
+restart keeps. Then it checks that E0 resets the board after the rules' E0_RESET_MS (0.5 s) with the update flag set in the boot record.
 
 --dump writes analysis/realforce-rc1-jis/vrc1-rom-defaults.json (gitignored: it is data read out of Topre's
 firmware), which the rules load so that vrc1 answers ROM/RAM reads exactly as A0.12 does.

@@ -39,7 +39,10 @@ APP_SIZE = 0x20000
 # "reload keymap", but on A0.12 they drop unsaved and saved edits alike from RAM (flash keeps the saved ones).
 KEYMAP_RESET = {0x05: range(64, 80), 0x06: range(80, 96)}
 
-E0_RESET_MS = 4850  # A0.12: E0 arms a 500-count software timer ticked about every 10 ms, then NVIC_SystemReset (4.84 s in tools/rc1-emu)
+# A0.12: E0 arms a software timer of 500 ms and then calls NVIC_SystemReset. The main loop counts 125 us per TIM7
+# event (1 ms = 8 events); 0.5 s in tools/rc1-emu. The 4.85 s seen before 2026-12-20 came from a main loop stalled by
+# HAL timeouts on the missing fuel gauge and radio. Not timed on hardware (openrealforce allows 15 s).
+E0_RESET_MS = 500
 
 
 def crc16(data):
