@@ -20,13 +20,11 @@ three tries, about 5 s, with no module), USB enumeration (`0853:031A`, EP0 8 byt
 interface 2 on `0x83`/`0x04`), the vendor commands, flash erase and programming, and `SYSRESETREQ` with every
 peripheral put back to its reset value. PC6 low selects USB (high is Bluetooth mode).
 
-**It runs bare-metal firmware only.** A0.12 never leaves the main stack, so the emulator models exception entry
-and exit with MSP alone, ignores `BASEPRI`, and takes a PendSV or SysTick that the firmware sets in `ICSR` only at
-the next run slice (up to 1 ms later) instead of at once. RTOS firmware (FreeRTOS, ChibiOS, Zephyr) fails here: a
-FreeRTOS build of dmk faulted at its first task switch, and after a PSP fix it corrupted its own task lists because
-yields arrived late. Fixes for all three were made and tested in a throwaway copy (2026-12-20) but are not in this
-tree. Not modelled either: FPU lazy stacking (code that uses the FPU in a task would be corrupted) and `CRS`
-(writes ignored).
+**RTOS firmware runs too** (2026-12-20). Exceptions taken from thread mode on the process stack (PSP) stack there
+and return with EXC_RETURN `0xFFFFFFFD`, `BASEPRI` masks interrupts, and a PendSV or SysTick set in `ICSR` from
+thread mode is taken at once rather than at the next run slice. FreeRTOS needs all three; A0.12, which never uses
+PSP, runs exactly as before (difftest gives the same results with and without them). Not modelled: FPU lazy
+stacking (a task that uses the FPU would be corrupted) and `CRS` (writes ignored).
 
 There is no bootloader: `0x08000000–0x0800FFFF` is not in the `.rfb`, so the application's own vector table
 stands in. With a 256 KB flash dump (`load_flash`), Topre's bootloader would run as it does on the keyboard.

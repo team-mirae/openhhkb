@@ -282,6 +282,7 @@ class Machine:
         self.stop_reason = None
         self.halted = None
         self.stand_in_bootloader = False
+        self.repoll = False   # dmk-rc1: see _ppb_write (ICSR)
         self.set_usb_power(True)
 
     def set_usb_power(self, on):
@@ -373,6 +374,9 @@ class Machine:
                 self.pending.add(SYSTICK)
             if value & (1 << 28):
                 self.pending.add(PENDSV)
+            if value & (5 << 26) and not self.active:   # dmk-rc1: a software-pended exception is taken now, not at the next tick boundary
+                self.repoll = self.pc()   # the store's address: emu_stop leaves the PC on it
+                uc.emu_stop()
         elif base == 0xE000ED0C and (value >> 16) == 0x05FA:
             self.prigroup = value & 0x700
             if value & 4:   # SYSRESETREQ: write-only, never read back
@@ -391,7 +395,14 @@ class Machine:
 
     def _enter(self, exc):
         uc = self.uc
-        sp = uc.reg_read(UC_ARM_REG_SP)
+        # dmk-rc1: an RTOS runs its tasks on PSP. From thread mode with CONTROL.SPSEL set, the frame goes on PSP,
+        # EXC_RETURN is 0xFFFFFFFD and the handler runs on MSP (Topre's A0.12 never uses PSP, so it saw no change).
+        use_psp = not self.active and uc.reg_read(UC_ARM_REG_CONTROL) & 2
+        if use_psp:
+            uc.reg_write(UC_ARM_REG_CONTROL, uc.reg_read(UC_ARM_REG_CONTROL) & ~2)  # handler mode: SP is MSP
+            sp = uc.reg_read(UC_ARM_REG_PSP)
+        else:
+            sp = uc.reg_read(UC_ARM_REG_SP)
         xpsr = uc.reg_read(UC_ARM_REG_XPSR)
         align = 0
         if sp & 4:
@@ -400,20 +411,30 @@ class Machine:
         frame = [uc.reg_read(r) for r in FRAME_REGS] + [self.pc(), xpsr | align << 9]
         sp -= 32
         uc.mem_write(sp, struct.pack("<8I", *frame))
-        uc.reg_write(UC_ARM_REG_SP, sp)
-        uc.reg_write(UC_ARM_REG_LR, 0xFFFFFFF9)
+        if use_psp:
+            uc.reg_write(UC_ARM_REG_PSP, sp)
+            uc.reg_write(UC_ARM_REG_LR, 0xFFFFFFFD)
+        else:
+            uc.reg_write(UC_ARM_REG_SP, sp)
+            uc.reg_write(UC_ARM_REG_LR, 0xFFFFFFF1 if self.active else 0xFFFFFFF9)
         handler = struct.unpack("<I", uc.mem_read(self.vtor + 4 * (exc + 16), 4))[0]
         uc.reg_write(UC_ARM_REG_PC, handler | 1)
         self.active.append(exc)
 
     def _exit(self):
         uc = self.uc
-        sp = uc.reg_read(UC_ARM_REG_SP)
+        exc_return = self.pc() | 1
+        to_psp = (exc_return & 0xF) == 0xD   # dmk-rc1: return to thread mode on PSP (FreeRTOS tasks)
+        sp = uc.reg_read(UC_ARM_REG_PSP) if to_psp else uc.reg_read(UC_ARM_REG_SP)
         vals = struct.unpack("<8I", uc.mem_read(sp, 32))
         sp += 32 + (4 if vals[7] & (1 << 9) else 0)
         for reg, v in zip(FRAME_REGS, vals):
             uc.reg_write(reg, v)
-        uc.reg_write(UC_ARM_REG_SP, sp)
+        if to_psp:
+            uc.reg_write(UC_ARM_REG_PSP, sp)
+            uc.reg_write(UC_ARM_REG_CONTROL, uc.reg_read(UC_ARM_REG_CONTROL) | 2)  # thread mode: SP is PSP
+        else:
+            uc.reg_write(UC_ARM_REG_SP, sp)
         uc.reg_write(UC_ARM_REG_XPSR, vals[7] & ~(1 << 9))
         uc.reg_write(UC_ARM_REG_PC, vals[6] | 1)
         if self.active:
@@ -451,6 +472,9 @@ class Machine:
         if not cands:
             return
         e = min(cands, key=lambda x: (self.prio(x), x))
+        basepri = self.uc.reg_read(UC_ARM_REG_BASEPRI) & 0xFF   # dmk-rc1: FreeRTOS critical sections mask by BASEPRI
+        if basepri and (self.prio(e) << 4) >= basepri:
+            return
         if self.active and self.prio(e) >= self.prio(self.active[-1]):
             return  # no preemption at the same or a lower priority
         self.pending.discard(e)
@@ -506,6 +530,8 @@ class Machine:
         # RCC_CSR reset flags: BOR+PIN at power-on, SFT+PIN after SYSRESETREQ (MSISRANGE 6 in both)
         self.rcc.r[0x94] = 0x0C000600 if self.resets == 1 else 0x14000600
         sp, pc = struct.unpack("<2I", self.uc.mem_read(0, 8))
+        self.uc.reg_write(UC_ARM_REG_CONTROL, 0)   # dmk-rc1: back to MSP, privileged
+        self.uc.reg_write(UC_ARM_REG_BASEPRI, 0)
         self.uc.reg_write(UC_ARM_REG_SP, sp)
         self.uc.reg_write(UC_ARM_REG_PC, pc)
 
@@ -534,6 +560,16 @@ class Machine:
             if self.stop_reason:
                 log(f"!! {self.stop_reason}")
                 return False
+            if self.repoll:   # dmk-rc1: stopped early so a pended PendSV (an RTOS yield) is taken at once
+                if self.pc() == self.repoll:   # step over the ICSR store, or the PendSV return would redo it
+                    hw = struct.unpack("<H", self.uc.mem_read(self.pc(), 2))[0]
+                    self.uc.reg_write(UC_ARM_REG_PC, (self.pc() + (4 if hw >> 11 in (0x1D, 0x1E, 0x1F) else 2)) | 1)
+                self.repoll = False
+                self.now = min(self.now + 1.0, nxt)   # charge 1 us; the instructions run are not counted
+                if self.now >= nxt:
+                    self._tick()
+                self.deliver()
+                continue
             self.now = nxt
             self._tick()
             self.deliver()
