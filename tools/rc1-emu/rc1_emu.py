@@ -143,13 +143,15 @@ class GPIO(Peripheral):
         return self.r[off]
 
     def write(self, off, value, old):
+        before = self.r[0x14]
         if off == 0x18:  # BSRR
             self.r[0x14] = (self.r[0x14] | (value & 0xFFFF)) & ~(value >> 16)
-            return
-        if off == 0x28:  # BRR
+        elif off == 0x28:  # BRR
             self.r[0x14] &= ~value
-            return
-        self.r[off] = value
+        else:
+            self.r[off] = value
+        if self.r[0x14] != before:
+            self.m.gpio_written(self, before, self.r[0x14])
 
 
 class Timer(Peripheral):
@@ -158,7 +160,7 @@ class Timer(Peripheral):
         self.irq, self.next = irq, None
 
     def period_us(self):
-        return ((self.r[0x28] + 1) * (self.r[0x2C] + 1)) / self.m.mhz()
+        return ((self.r[0x28] + 1) * (self.r[0x2C] + 1)) / self.m.timer_mhz(self.base >= 0x40010000)
 
     def read(self, off):
         if off == 0x24:
@@ -201,19 +203,296 @@ class SPI(Peripheral):
         self.count = 0
         self.miso = lambda b: 0
 
-    def read(self, off):
+    def read(self, off, size=1):
         if off == 0x08:  # SR: TXE, RXNE while data waits, FRLVL
             return 0x2 | (1 if self.rx else 0) | (min(len(self.rx), 3) << 9)
-        if off == 0x0C:
-            return self.rx.popleft() if self.rx else 0
+        if off == 0x0C:  # a 16-bit read of DR takes two 8-bit frames (HAL's data packing; a 32-bit access acts as 16-bit)
+            v = 0
+            for i in range(1 if size == 1 else 2):
+                v |= (self.rx.popleft() if self.rx else 0) << (8 * i)
+            return v
+        return self.r[off]
+
+    def write(self, off, value, old, size=1):
+        if off == 0x0C:  # a 16- or 32-bit write of DR sends two 8-bit frames, low byte first
+            for i in range(1 if size == 1 else 2):
+                self.count += 1
+                self.rx.append(self.miso((value >> (8 * i)) & 0xFF) & 0xFF)
+            return
+        self.r[off] = value
+
+
+class ADC(Peripheral):
+    """STM32L4 ADC1 (0x50040000, common registers at +0x300), as far as a polled single conversion goes: ADEN gives
+    ADRDY, ADSTART converts at once (the board's adc_convert(channel) is sampled at that moment, which is when the
+    real ADC samples), EOC/EOS are set and DR holds the result until read. ADCAL completes at once."""
+
+    def read(self, off):
+        if off == 0x08:  # CR: ADSTART, ADSTP, ADDIS, ADCAL are self-clearing
+            return self.r[0x08] & ~(1 << 2 | 1 << 4 | 1 << 1 | 1 << 31)
+        if off == 0x40:  # DR: reading clears EOC
+            self.r[0x00] &= ~(1 << 2)
+            return self.r[0x40]
         return self.r[off]
 
     def write(self, off, value, old):
-        if off == 0x0C:
-            self.count += 1
-            self.rx.append(self.miso(value & 0xFF) & 0xFF)
+        if off == 0x00:  # ISR: rc_w1
+            self.r[0x00] = old & ~value
+            return
+        if off == 0x08:   # ADEN is set-only (cleared by ADDIS): LL's MODIFY_REG writes it as 0 with ADSTART
+            self.r[0x08] = value | (old & 1)
+            if value & 1 and not value & 2:
+                self.r[0x00] |= 1          # ADRDY
+            if value & 2:                  # ADDIS
+                self.r[0x08] &= ~3
+            if value & (1 << 2) and self.r[0x08] & 1:   # ADSTART
+                ch = (self.r[0x30] >> 6) & 0x1F         # SQR1.SQ1
+                self.r[0x40] = self.m.adc_convert(ch) & 0xFFF
+                self.r[0x00] |= 0xE                     # EOSMP, EOC, EOS
             return
         self.r[off] = value
+
+
+class I2C(Peripheral):
+    """STM32L4 I2C (v2) master, enough for HAL's polled Master_Transmit / Mem_Read / Mem_Write: START in CR2
+    addresses a device (attached by 7-bit address, else NACK), TXIS/RXNE pace the bytes, NBYTES with AUTOEND, RELOAD
+    or software end gives STOPF, TCR or TC. Every transfer completes in zero time."""
+
+    def __init__(self, m, base):
+        super().__init__(m, base)
+        self.r[0x18] = 1   # ISR: TXE
+        self.devices = {}
+        self.dev = None
+        self.left = 0
+        self.preload = None
+
+    def read(self, off):
+        if off == 0x24:   # RXDR
+            v = self.r[0x24]
+            self.r[0x18] &= ~(1 << 2)
+            self.left -= 1
+            if self.left > 0:
+                self._rx()
+            else:
+                self._done()
+            return v
+        return self.r[off]
+
+    def _rx(self):
+        self.r[0x24] = self.dev.read_byte() & 0xFF
+        self.r[0x18] |= 1 << 2   # RXNE
+
+    def _done(self):
+        cr2 = self.r[0x04]
+        if cr2 & (1 << 24):          # RELOAD
+            self.r[0x18] |= 1 << 7   # TCR
+        elif cr2 & (1 << 25):        # AUTOEND
+            self._stop()
+        else:
+            self.r[0x18] |= 1 << 6   # TC
+
+    def _stop(self):
+        if self.dev is not None:
+            self.dev.stop()
+        self.dev = None
+        self.r[0x18] = (self.r[0x18] & ~(1 << 15 | 1 << 1 | 1 << 6 | 1 << 7)) | 1 << 5 | 1   # STOPF, TXE, not BUSY
+
+    def write(self, off, value, old):
+        if off == 0x1C:   # ICR
+            self.r[0x18] &= ~(value & 0x3F38)
+            return
+        if off == 0x00:
+            self.r[0x00] = value
+            if not value & 1:   # PE = 0: software reset
+                self.dev, self.preload = None, None
+                self.r[0x18] = 1
+            return
+        if off == 0x28:   # TXDR
+            self.r[0x28] = value & 0xFF
+            if self.dev is None:   # preloaded before START (newer HAL): goes out first, after the address
+                self.preload = value & 0xFF
+                self.r[0x18] &= ~1
+                return
+            if self.left > 0:
+                self.dev.write_byte(value & 0xFF)
+                self.left -= 1
+                self.r[0x18] &= ~(1 << 1)
+                if self.left > 0:
+                    self.r[0x18] |= 1 << 1
+                else:
+                    self._done()
+            return
+        if off == 0x04:
+            self.r[0x04] = value & ~(1 << 13 | 1 << 14)   # START and STOP self-clear
+            n = (value >> 16) & 0xFF
+            if value & (1 << 13):          # START (or repeated start)
+                addr = (value >> 1) & 0x7F
+                dev = self.devices.get(addr)
+                self.r[0x18] = (self.r[0x18] & ~(1 << 6 | 1 << 7)) | 1 << 15   # BUSY
+                if dev is None:
+                    self.r[0x18] |= 1 << 4   # NACKF
+                    if value & (1 << 25):
+                        self._stop()
+                    return
+                self.dev = dev
+                self.left = n
+                if value & (1 << 10):
+                    dev.start(read=True)
+                    if n:
+                        self._rx()
+                else:
+                    dev.start(read=False)
+                    if self.preload is not None and n:
+                        dev.write_byte(self.preload)
+                        self.left -= 1
+                    if self.left:
+                        self.r[0x18] |= 1 << 1   # TXIS
+                self.preload = None
+                self.r[0x18] |= 1
+                if not self.left:
+                    self._done()
+                return
+            if value & (1 << 14):          # STOP
+                self._stop()
+                return
+            if self.r[0x18] & (1 << 7) and n:   # reload: next chunk
+                self.r[0x18] &= ~(1 << 7)
+                self.left = n
+                if value & (1 << 10):
+                    self._rx()
+                else:
+                    self.r[0x18] |= 1 << 1
+            return
+        self.r[off] = value
+
+
+class MAX17055:
+    """The RC1's fuel gauge at I2C 0x36 (power.md: a ModelGauge m5 part, MAX17055 register set), behaving like a
+    gauge that has been on the battery for a long time: no POR, data ready, a full cell on USB power. Registers are
+    16-bit little-endian, the pointer auto-increments after each word. Writes are kept and read back, except the
+    bits the part clears itself (Config2.LdMdl, model unlock, Status.POR on write)."""
+
+    def __init__(self, soc=100.0, temp_c=24.13, age=0x64AF, cycles=0x001D, por=False):
+        self.reg = collections.defaultdict(int)
+        self.reg.update({
+            0x00: 0x0002 if por else 0x0000,   # Status
+            0x05: 0x44E9 * soc // 100,         # RepCap
+            0x06: int(soc * 256),              # RepSOC (1/256 %)
+            0x07: age,                         # Age (1/256 %)
+            0x08: int(temp_c * 256) & 0xFFFF,  # Temp (1/256 degC)
+            0x09: 0xD200,                      # VCell, about 4.2 V
+            0x0A: 0x0000,                      # Current
+            0x0B: 0x0000,                      # AvgCurrent
+            0x10: 0x44E9, 0x18: 0x44E9, 0x23: 0x44E9,
+            0x11: 0xFFFF,                      # TTE (not discharging)
+            0x17: cycles,                      # Cycles
+            0x20: 0xFFFF,                      # TTF
+            0x3D: 0x0000,                      # FStat: DNR clear
+            0xBA: 0x870C,                      # HibCFG (reset value)
+            0xBB: 0x3658,                      # Config2 (reset value)
+            0xFF: int(soc * 256),              # VFSOC
+        })
+        self.ptr = 0
+        self.wpos = 0
+        self.buf = []
+        self.rd = 0
+        self.writes = []
+
+    def start(self, read):
+        self.wpos = 0 if not read else -1
+        self.buf = []
+        self.rd = 0
+
+    def write_byte(self, b):
+        if self.wpos == 0:   # first byte of a write: the register pointer
+            self.ptr = b
+            self.wpos = 1
+            return
+        self.buf.append(b)
+        if len(self.buf) == 2:
+            self._write(self.ptr, self.buf[0] | self.buf[1] << 8)
+            self.buf = []
+            self.ptr = (self.ptr + 1) & 0xFF
+
+    def _write(self, reg, v):
+        self.writes.append((reg, v))
+        if reg == 0xBB:
+            v &= ~(1 << 5)        # Config2.LdMdl: the model loads at once
+        self.reg[reg] = v
+
+    def read_byte(self):
+        b = (self.reg[self.ptr] >> (8 * self.rd)) & 0xFF
+        self.rd ^= 1
+        if not self.rd:
+            self.ptr = (self.ptr + 1) & 0xFF
+        return b
+
+    def stop(self):
+        self.buf = []
+        self.rd = 0
+
+
+class BTModule:
+    """The RC1's Bluetooth module (EC2832, bluetooth.md) as seen from the STM32: SPI1 slave with chip select PA15
+    (active low), READY on PC12 (high: idle, always ready here) and ATTENTION on PB6 (high: nothing to report). A read
+    command (02, 04, 06-09) clocked alone is answered in the next transaction; every write command is logged in
+    `log` as (time us, command, payload). `version` is what 02 returns (A0.12 treats 00 and FF as no module); A0.12
+    keeps the last byte it received from the module where C3 block 156 reads it, and that is 04 in all three of our
+    RC1's dumps, so 04 is the default."""
+
+    READS = {0x02: 1, 0x04: 2, 0x06: 1, 0x07: 1, 0x08: 1, 0x09: 1}
+
+    def __init__(self, m, version=0x04, bonded=()):
+        self.m, self.version, self.bonded = m, version, set(bonded)
+        self.cur = None
+        self.reply = []
+        self.log = []
+        self.status = [0, 0]
+
+    def cs(self, low):
+        if low:
+            self.cur = []
+            return
+        if self.cur is None:
+            return
+        tx, self.cur = self.cur, None
+        if not tx:
+            return
+        if self.reply_phase:
+            self.reply_phase = False
+            self.reply = []
+            return
+        cmd = tx[0]
+        if cmd in self.READS and len(tx) == 1:
+            self.reply = self._answer(cmd)
+            self.reply_phase = True
+            return
+        self.log.append((self.m.now, cmd, bytes(tx[1:])))
+
+    reply_phase = False
+
+    def _answer(self, cmd):
+        if cmd == 0x02:
+            return [self.version]
+        if cmd == 0x04:
+            st, self.status = self.status, [0, 0]
+            self.m.gpio[1].ext |= 1 << 6   # ATTENTION released once read
+            return st
+        return [1 if cmd - 0x06 in self.bonded else 0]
+
+    def miso(self, mosi):
+        if self.cur is None:
+            return 0xFF
+        self.cur.append(mosi)
+        if self.reply_phase:
+            i = len(self.cur) - 1
+            return self.reply[i] if i < len(self.reply) else 0
+        return 0
+
+    def raise_status(self, bits):
+        """The module reports a status (bit 1 disconnected, bit 3 connected): ATTENTION (PB6) goes low."""
+        self.status = [bits & 0xFF, 0]
+        self.m.gpio[1].ext &= ~(1 << 6)
 
 
 class L4USB(usbdev.USB):
@@ -232,7 +511,11 @@ class L4PMA(usbdev.PMAView):
 
 
 class Machine:
-    def __init__(self, flash, trace=False):
+    def __init__(self, flash, trace=False, gauge=True, radio=True):
+        """gauge: the fuel gauge answers on I2C2 (without it every gauge transfer waits out HAL's 1000 ms timeout,
+        which stalls A0.12's main loop: the scan stops for 1 s at a time, and with a boot record present the gauge
+        set-up never ends). radio: the Bluetooth module answers on SPI1 (without it A0.12 retries for about 5 s
+        before it starts scanning)."""
         self.trace = trace
         self.uc = uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         uc.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
@@ -264,7 +547,17 @@ class Machine:
         self.flashif = Flash(self, 0x40022000)
         self.usb = L4USB(self, USB_BASE)
         self.spi = SPI(self, 0x40013000)
-        self.periph = [*self.gpio, *self.timers, self.rcc, self.flashif, self.usb, self.spi, PWR(self, 0x40007000)]
+        self.adc = ADC(self, 0x50040000)
+        self.i2c = [I2C(self, 0x40005400), I2C(self, 0x40005800), I2C(self, 0x40005C00)]
+        self.gauge = MAX17055() if gauge else None
+        if gauge:
+            self.i2c[1].devices[0x36] = self.gauge
+        self.bt = BTModule(self) if radio else None
+        if radio:
+            self.spi.miso = self.bt.miso
+        self.adc_log = None          # set to a list to record (time us, channel, value, pc) of every conversion
+        self.periph = [*self.gpio, *self.timers, self.rcc, self.flashif, self.usb, self.spi, PWR(self, 0x40007000),
+                       self.adc, *self.i2c]
         self.by_page = {}
         for p in self.periph:
             for a in range(p.base, p.base + p.size, 0x400):
@@ -285,12 +578,25 @@ class Machine:
         self.halted = None
         self.stand_in_bootloader = False
         self.repoll = False   # dmk-rc1: see _ppb_write (ICSR)
+        self.masked_wait, self.unmask_at = False, None
         self.set_usb_power(True)
 
     def set_usb_power(self, on):
         """USB cable present: PC6 reads low (A0.12 0x08015ce4 reads PC6 at mode select; low = start USB)."""
         g = self.gpio[2]
         g.ext = (g.ext & ~(1 << 6)) | (0 if on else 1 << 6)
+
+    def gpio_written(self, port, old, new):
+        """An output data register changed. PA15 is the radio's chip select."""
+        if port is self.gpio[0] and (old ^ new) & (1 << 15) and self.bt is not None:
+            self.bt.cs(not new & (1 << 15))
+
+    def adc_convert(self, channel):
+        """One ADC conversion. The bare machine has nothing on the inputs (0); rc1_matrix.Matrix puts the key matrix
+        there."""
+        if self.adc_log is not None:
+            self.adc_log.append((self.now, channel, 0, self.pc()))
+        return 0
 
     # ---- MMIO ------------------------------------------------------------------------------------------------
     def _periph(self, addr):
@@ -304,6 +610,8 @@ class Machine:
             v = self.special_read(base)
             if v is None:
                 v = self.generic.r[base]
+        elif p is self.spi:
+            v = p.read(base - p.base, size)
         else:
             v = p.read(base - p.base)
         uc.mem_write(base, struct.pack("<I", v & 0xFFFFFFFF))
@@ -323,6 +631,9 @@ class Machine:
             return
         off = base - p.base
         old = p.raw(off) if hasattr(p, "raw") else p.r[off]
+        if p is self.spi and off == 0x0C:
+            p.write(off, value, old, size)
+            return
         p.write(off, (old & ~mask) | ((value << sh) & mask), old)
 
     # ---- NVIC / SysTick / SCB --------------------------------------------------------------------------------
@@ -398,6 +709,17 @@ class Machine:
 
     def mhz(self):
         return self.rcc.sysclk_mhz()
+
+    def timer_mhz(self, apb2):
+        """Timer kernel clock: PCLK1 or PCLK2, doubled when that APB prescaler is not 1 (RM0394 6.2.14). A0.12
+        runs APB1 at /4, so TIM6/TIM7 count at 40 MHz, not at SYSCLK: TIM7 (PSC 39, ARR 124) ticks every 125 us."""
+        cfgr = self.rcc.r[0x08]
+        hpre = (cfgr >> 4) & 0xF
+        hclk = self.mhz() / (1 if hpre < 8 else (2, 4, 8, 16, 64, 128, 256, 512)[hpre - 8])
+        ppre = (cfgr >> (11 if apb2 else 8)) & 7
+        if ppre < 4:
+            return hclk
+        return hclk / (2, 4, 8, 16)[ppre - 4] * 2
 
     # ---- exceptions ------------------------------------------------------------------------------------------
     def pc(self):
@@ -476,14 +798,17 @@ class Machine:
         return self.uc.mem_read(addr, 1)[0] >> 4
 
     def deliver(self):
-        if self.uc.reg_read(UC_ARM_REG_PRIMASK) & 1:
-            return
+        self.masked_wait = False
         cands = [e for e in self.pending if e < 0 or e in self.enabled]
         if not cands:
+            return
+        if self.uc.reg_read(UC_ARM_REG_PRIMASK) & 1:
+            self.masked_wait = not self.active   # taken at the next CPSIE / MSR (see _hook_unmask_sites)
             return
         e = min(cands, key=lambda x: (self.prio(x), x))
         basepri = self.uc.reg_read(UC_ARM_REG_BASEPRI) & 0xFF   # dmk-rc1: FreeRTOS critical sections mask by BASEPRI
         if basepri and (self.prio(e) << 4) >= basepri:
+            self.masked_wait = not self.active
             return
         if self.active and self.prio(e) >= self.prio(self.active[-1]):
             return  # no preemption at the same or a lower priority
@@ -513,7 +838,46 @@ class Machine:
             ev.append(u)
         return min(ev) if ev else self.now + 1000
 
+    def _hook_unmask_sites(self):
+        """Code hooks on every instruction that can unmask interrupts (CPSIE I; MSR PRIMASK/BASEPRI/BASEPRI_MAX).
+        Interrupts are otherwise only delivered between run slices, so one that pends inside a critical section used
+        to wait for the next slice (125 us or more) instead of being taken when the section ends, as on the core."""
+        for h in getattr(self, "_unmask_hooks", []):
+            self.uc.hook_del(h)
+        self._unmask_hooks = []
+        code = bytes(self._flash_buf)
+        hw = struct.unpack(f"<{len(code) // 2}H", code)
+        for i, w in enumerate(hw):
+            if w == 0xB662 or ((w & 0xFFF0) == 0xF380 and i + 1 < len(hw) and hw[i + 1] in (0x8810, 0x8811, 0x8812)):
+                a = FLASH + 2 * i
+                self._unmask_hooks.append(self.uc.hook_add(UC_HOOK_CODE, self._unmask_site, begin=a, end=a))
+
+    def _unmask_site(self, uc, addr, size, ud):
+        if self.masked_wait:
+            self.unmask_at = addr
+            uc.emu_stop()
+
+    def _step_unmask(self):
+        """Execute the unmasking instruction the run stopped on, then let deliver() take what was waiting."""
+        uc, a = self.uc, self.unmask_at
+        w = struct.unpack("<H", uc.mem_read(a, 2))[0]
+        if w == 0xB662:
+            uc.reg_write(UC_ARM_REG_PRIMASK, 0)
+            uc.reg_write(UC_ARM_REG_PC, (a + 2) | 1)
+        else:
+            w2 = struct.unpack("<H", uc.mem_read(a + 2, 2))[0]
+            v = uc.reg_read(UC_ARM_REG_R0 + (w & 0xF)) if (w & 0xF) <= 12 else 0
+            if w2 == 0x8810:
+                uc.reg_write(UC_ARM_REG_PRIMASK, v & 1)
+            elif w2 == 0x8811 or (w2 == 0x8812 and (v & 0xFF) and (not uc.reg_read(UC_ARM_REG_BASEPRI) & 0xFF
+                                                                    or (v & 0xFF) < uc.reg_read(UC_ARM_REG_BASEPRI) & 0xFF)):
+                uc.reg_write(UC_ARM_REG_BASEPRI, v & 0xFF)
+            uc.reg_write(UC_ARM_REG_PC, (a + 4) | 1)
+        self.unmask_at = None
+
     def reset(self):
+        self._hook_unmask_sites()
+        self.masked_wait, self.unmask_at = False, None
         self.resets += 1
         self.vtor = 0
         self.prigroup = 0
@@ -533,10 +897,10 @@ class Machine:
         for per in self.periph:
             if per is self.usb:
                 continue
-            keep = {k: getattr(per, k) for k in ("ext", "irq") if hasattr(per, k)}
+            keep = {k: getattr(per, k) for k in ("ext", "irq", "devices", "miso") if hasattr(per, k)}
             per.__init__(self, per.base, *([keep["irq"]] if "irq" in keep else []))
-            if "ext" in keep:
-                per.ext = keep["ext"]
+            for k, v in keep.items():
+                setattr(per, k, v)
         # RCC_CSR reset flags: BOR+PIN at power-on, SFT+PIN after SYSRESETREQ (MSISRANGE 6 in both)
         self.rcc.r[0x94] = 0x0C000600 if self.resets == 1 else 0x14000600
         sp, pc = struct.unpack("<2I", self.uc.mem_read(0, 8))
@@ -570,6 +934,10 @@ class Machine:
             if self.stop_reason:
                 log(f"!! {self.stop_reason}")
                 return False
+            if self.unmask_at is not None:   # stopped on CPSIE/MSR with an interrupt waiting: take it now
+                self._step_unmask()           # (no time is charged: critical sections are a few us at most)
+                self.deliver()
+                continue
             if self.repoll:   # dmk-rc1: stopped early so a pended PendSV (an RTOS yield) is taken at once
                 if self.pc() == self.repoll:   # step over the ICSR store, or the PendSV return would redo it
                     hw = struct.unpack("<H", self.uc.mem_read(self.pc(), 2))[0]
