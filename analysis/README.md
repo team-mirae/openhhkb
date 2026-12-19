@@ -20,7 +20,7 @@ reproduced.
 
 | Path | What | Evidence |
 |---|---|---|
-| [`realforce-rc1-jis/`](realforce-rc1-jis/) | REALFORCE RC1 JIS (`0853:031a`): public specs and teardown research, A0.12 `.rfb` analysis, vrc1 (the virtual RC1), what the REALFORCE R3S updater work suggests, REALFORCE CONNECT ONLINE remap and firmware update on the wire | Public sources, static reading and emulation. **No real RC1 has been read yet** |
+| [`realforce-rc1-jis/`](realforce-rc1-jis/) | REALFORCE RC1 JIS (`0853:031a`): read-only USB scan of our unit (2026-12-19), public specs and teardown research, A0.12 `.rfb` analysis, vrc1 (the virtual RC1), what the REALFORCE R3S updater work suggests, REALFORCE CONNECT ONLINE remap and firmware update on the wire | Public sources, static reading and emulation. **No real RC1 has been read yet** |
 | [`realforce-x1p-jp-tkl/`](realforce-x1p-jp-tkl/) | REALFORCE X1P JP TKL (`0853:0322`): USB scan, the REALFORCE CONNECT protocol and CRC, live read-only queries of the config map and per-key sensor values | Real keyboard (reads, and one remap that was restored) |
 | [`realforce-compact/`](realforce-compact/) | RealForce Compact (`0853:0200`): USB scan. One boot-keyboard interface and no configuration channel | Passive scan |
 

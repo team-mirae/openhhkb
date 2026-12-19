@@ -89,7 +89,8 @@ template has PID `0x0000`, bcdDevice `0x0001`, no serial (purpose unknown). A sm
 
 Both entries are followed by `0xFA` ([I] `bMaxPower` 500 mA, as the X1P enumerates). This resolves the conflict in
 public sources: `031A` was reported on a JIS C1HJ11 and `031B` on another RC1, so **[I] JIS = `0853:031A`,
-US = `0853:031B`**, selected at run time. Our own USB scan should still confirm it.
+US = `0853:031B`**, selected at run time. Our own USB scan confirmed `031A` with country 15 on a JIS unit
+(2026-12-19, `usb-scan-20261219.md`). It also showed bcdDevice `0x0001` and no serial, as in the second template.
 
 ## Not done
 

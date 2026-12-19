@@ -1,7 +1,9 @@
-# REALFORCE RC1 (JIS) — public-source research (NOT CONFIRMED)
+# REALFORCE RC1 (JIS) — public-source research (mostly NOT CONFIRMED)
 
-Research date: 2026-12-10, status updated 2026-12-11. **Nothing here comes from our own RC1 yet.** Unlike
-`../realforce-x1p-jp-tkl/`, no read-only USB scan or teardown of our unit has been done. What we have instead:
+Research date: 2026-12-10, status updated 2026-12-19. **Only the USB identity comes from our own RC1 so far**: a
+passive read-only USB scan on 2026-12-19 (`usb-scan-20261219.md`), which confirmed `0853:031A`, the four-interface
+layout and the report descriptors. No vendor query, label reading or teardown of our unit has been done. Everything
+else comes from:
 
 - the official A0.12 firmware images, analysed statically (`firmware-analysis.md`);
 - Topre's A0.12 application running in an emulator (`../../tools/rc1-emu/`), and vrc1, a virtual RC1 whose replies
@@ -28,6 +30,7 @@ The RC1 looks like the same family on a different MCU (below).
 | `README.md` | This summary |
 | `firmware-analysis.md` | Static analysis of the official A0.12 `.rfb` images (container, MCU evidence, USB descriptors) |
 | `vrc1.md` | The virtual RC1: rules checked against A0.12 in `tools/rc1-emu`, and what is still a model |
+| `usb-scan-20261219.md`, `ioreg-usb-tree.txt`, `system-profiler-usb.txt`, `report-descriptors/` | Read-only USB scan of our unit (IORegistry only, nothing sent), 2026-12-19 |
 | `connect-online-remap-and-flash-20261211.md` | Topre's CONNECT ONLINE driven headless: a key remap (and restore) on the real X1P, stock and engineered firmware flashed to the virtual RC1 |
 | `sources.md` | Every source, grouped |
 | `specs-and-reviews-notes.md` | Full spec, Fn combinations, CONNECT features, firmware history, review table, layout notes |
@@ -108,7 +111,10 @@ directly. [I] A US unit's label may say "Contains FCC ID: …" for a pre-certifi
 
 The four HID report descriptors in the firmware are **byte-identical to the X1P's** (`../realforce-x1p-jp-tkl/`):
 If0 boot keyboard, If1 NKRO + consumer, If2 vendor `0xFF00` 64 B, If3 mouse + vendor `0xFFC1`. A one-interface
-keyboard configuration also exists, which [I] is the manual's "simple mode". Not yet captured from our unit.
+keyboard configuration also exists, which [I] is the manual's "simple mode". **Confirmed on our unit
+2026-12-19** (`usb-scan-20261219.md`): `0853:031A`, product string `REALFORCE C1H`, bcdDevice `0x0001`, no serial,
+Full Speed (EP0 8 B), 500 mA, country 15 on every interface, and all four descriptors byte-identical to the X1P's.
+The simple-mode config was not captured.
 
 ## Vendor protocol (from third-party work)
 
@@ -158,7 +164,7 @@ cannot be placed on the Fn layer itself [S, Topre R3 remap page].
 ## How to confirm (in order of risk)
 
 1. **Read the bottom label** (SKU, revision, serial) and photograph it.
-2. **Read-only USB scan**, exactly as for the X1P: `ioreg -w0 -l -r -n '<product>@<locationID>'`,
+2. ~~**Read-only USB scan**~~ Done 2026-12-19 (`usb-scan-20261219.md`). Was: exactly as for the X1P: `ioreg -w0 -l -r -n '<product>@<locationID>'`,
    `system_profiler SPUSBHostDataType`, save report descriptors to `report-descriptors/`. Check Karabiner first
    (`CLAUDE.md`). Settles PID, bcdDevice, interface layout.
 3. ~~Static firmware analysis~~ Done 2026-12-10 (`firmware-analysis.md`). Next: disassemble the vendor command
