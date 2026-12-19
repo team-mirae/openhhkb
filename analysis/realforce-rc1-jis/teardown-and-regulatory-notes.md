@@ -14,7 +14,12 @@ Model numbers, stated by the official series page (https://www.realforce.co.jp/p
   - I could not query fccid.io directly: this environment's proxy blocks that host. fcc.report's company page returned an error.
   - **Inference:** Topre may ship a pre-certified Bluetooth module and carry a "Contains FCC ID" under the module maker's grantee code. This is unconfirmed. Reading the label on the underside of a US unit (C1HK) would settle it.
 - **The eBay listing for a C1HK11 transcribes no FCC ID.** It describes a white rear label with the model, serial number and "Made in Japan"; UPC 4560299343210. Stated: https://www.ebay.com/itm/306052586916
-- **No 技適 / TELEC number for the RC1 was found.** Searched "REALFORCE RC1 技適 認証番号", "東プレ株式会社 工事設計認証", and "REALFORCE R3 技適 番号". Retailer spec tables (Bic Camera, kakaku) list no certification.
+- **Update 2026-12-19: the RC1's 技適 number is on its underside label, and it belongs to the Kaga FEI EC2832 (nRF52832) module, the same Bluetooth module as the HHKB Hybrid.**
+  - The label photo of the owner's C1HJ53 (regulatory model C1HJ) shows a giteki mark with `005-103090`. Stated by the label.
+  - In the MIC giteki database (searched via giteki.lang-ship.com), 005-103090 is a 工事設計認証 to 加賀FEI株式会社, 2.4 GHz band, model **EC2832**, with entries dated 2022-08-05 and 2023-10-20. Stated by the database.
+  - [I] Topre puts the module maker's certification on the label instead of certifying the keyboard itself. That would explain why no Topre-held 技適 number exists for the RC1. Topre's own registrations are older BPM730-series filings from 2014–2015.
+  - Photos (git-ignored): `firmware/manuals/photos/20261219_203334.jpg` (label) and `20261219_2034{40,52}.jpg` (printed manual).
+- **Earlier result (before the label was read): no 技適 / TELEC number for the RC1 was found.** Searched "REALFORCE RC1 技適 認証番号", "東プレ株式会社 工事設計認証", and "REALFORCE R3 技適 番号". Retailer spec tables (Bic Camera, kakaku) list no certification.
 - **No KC number was found.** Two Korean reviews of units supplied by Leopold, the Korean distributor, give no KC number: https://quasarzone.com/bbs/qc_user/views/147501 and https://www.inven.co.kr/board/it/2630/18901
 - **No EU CE declaration of conformity was found.**
 - **The manuals.plus "manual" for C1HK11 has no regulatory statements** (https://manuals.plus/asin/B0DH88ZX26.pdf). **Inference:** this document looks auto-generated rather than Topre's. It calls the board "75%" and describes pairing differently from PC Watch, so treat it as low-confidence.

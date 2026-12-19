@@ -88,8 +88,8 @@ The earlier claims "295 × 130 × 39 mm, 4.0 mm travel, 45 g, USB-C at the rear 
 | Status LED drive | Firmware software-PWM on GPIOC bits `0x800`, `0x400`, `0x004` (PC11, PC10, PC2) | [S] FaKeFORCE static analysis of `C1HK_verA012.rfb`; pin names are [I] |
 
 **Comparison with the HHKB Hybrid JIS** (`../firmware/hardware-id.md`): HHKB = STM32L072RBT6 (M0+, 128 KB) + Kaga
-FEI EC2832 (nRF52832) + dual 4051 muxes into the MCU's ADC. RC1 = STM32L433RCT6 (M4F, 256 KB) + unidentified BT
-module + three dedicated sensing ICs [S]. [I] So the RC1 is not the HHKB analogue-mux design; the per-key "live
+FEI EC2832 (nRF52832) + dual 4051 muxes into the MCU's ADC. RC1 = STM32L433RCT6 (M4F, 256 KB) + Kaga FEI EC2832
+(nRF52832; giteki 005-103090 on the underside label, 2026-12-19) + three dedicated sensing ICs [S]. [I] So the RC1 is not the HHKB analogue-mux design; the per-key "live
 status" RAM blocks below (raw sample, min/max, 8 thresholds) fit sensing ICs that report digitised values.
 
 ## Regulatory filings

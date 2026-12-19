@@ -60,6 +60,59 @@ impl Model {
     pub fn full_support(&self) -> bool {
         matches!(self, Model::Rc1Jis | Model::Rc1Us)
     }
+
+    /// What powers the keyboard. This decides whether unplugging USB restarts it.
+    pub fn power(&self) -> Power {
+        match self {
+            // Built-in 720 mAh Li-ion (RC1 manual). The power button is a push switch the firmware reads, so it
+            // does not cut power, and a user reports that the RAM heat map survives a USB unplug.
+            Model::Rc1Jis | Model::Rc1Us => Power::BuiltInBattery,
+            // The old RealForce Compact: one boot-keyboard interface, no radio and no battery.
+            Model::RealforceCompact => Power::UsbOnly,
+            // The X1P's power source is not recorded in analysis/realforce-x1p-jp-tkl/.
+            Model::RealforceX1P | Model::OtherTopre => Power::Unknown,
+        }
+    }
+}
+
+/// A keyboard's power source.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Power {
+    /// Bus-powered only: unplugging USB power-cycles it.
+    UsbOnly,
+    /// User-removable cells (e.g. the AA cells of the R3 battery models): pull USB and the cells to power-cycle.
+    /// No model listed above has this yet.
+    #[allow(dead_code)]
+    RemovableBatteries,
+    /// A battery that cannot be removed without opening the case: unplugging USB does not restart it.
+    BuiltInBattery,
+    /// Not known: treat it like a built-in battery and never rely on unplugging.
+    Unknown,
+}
+
+/// What to tell the user about restarting a keyboard after a failed or stuck firmware update. Unplugging is only
+/// offered as a fix when it really cuts power: USB-only keyboards and those whose batteries come out by hand.
+pub fn restart_hint(model: Model) -> String {
+    let label = model.label();
+    match model.power() {
+        Power::UsbOnly => format!(
+            "{label} is powered only over USB: unplugging it and plugging it back in power-cycles it, and Topre's \
+updater should then come up again."
+        ),
+        Power::RemovableBatteries => format!(
+            "{label} runs on removable batteries: to power-cycle it, unplug USB, take the batteries out, then plug USB \
+back in without them (Topre's documented recovery for the R3 battery models). Its updater should then come up again."
+        ),
+        Power::BuiltInBattery => format!(
+            "{label} has a built-in battery: unplugging USB will NOT restart it, and holding the power button only asks \
+the firmware to turn off. Leave it plugged in. If it still shows up in `openrealforce list`, run `firmware-flash` \
+again to reconnect to it. A real power cut means opening the case to unplug the battery."
+        ),
+        Power::Unknown => format!(
+            "{label}'s power source is not recorded here, so do not count on unplugging to restart it. Leave it \
+plugged in and check it with `openrealforce list`."
+        ),
+    }
 }
 
 pub struct Found {

@@ -247,23 +247,36 @@ on an RC1. Those steps are UNVERIFIED."
 
     eprintln!("WARNING: flashing firmware. This is irreversible and can brick the keyboard.");
     eprintln!("WARNING: the RC1's bootloader steps (how it enumerates, E1–E3) are UNVERIFIED.");
+    if device::Power::BuiltInBattery == f.model.power() {
+        eprintln!(
+            "WARNING: this keyboard has a built-in battery, so if the update stalls, unplugging will not restart it."
+        );
+    }
+    let model = f.model;
+    // Every failure after E0 leaves the keyboard in or near the updater: say how (and whether) it can be restarted.
+    let stuck = |e: anyhow::Error| {
+        eprintln!();
+        eprintln!("{}", device::restart_hint(model));
+        e
+    };
     let before = Seen::of(f);
     if proto.answers_rom() {
         proto.firmup_enter()?;
         drop(link);
         println!("E0 accepted; waiting for the keyboard to restart into Topre's bootloader (A0.12 resets ~5 s later)...");
-        wait_gone(&before, 15)?;
+        wait_gone(&before, 15).map_err(stuck)?;
     } else {
         drop(link);
     }
-    let (updater, seen) = wait_for_updater(&before, 30)?;
+    let (updater, seen) = wait_for_updater(&before, 30).map_err(stuck)?;
     println!("found {} [{}]{}", seen.label, seen.id, if seen.id != before.id { " (its own PID)" } else { "" });
     let proto = Proto::new(&updater);
     firmware::send_to_updater(&proto, &bytes, |sent, total| {
         if sent == total || sent % (57 * 256) < 57 {
             eprint!("\r  writing {:3}%", sent * 100 / total);
         }
-    })?;
+    })
+    .map_err(stuck)?;
     eprintln!();
     drop(updater);
     println!("firmware sent; waiting for the keyboard to restart...");
@@ -271,9 +284,10 @@ on an RC1. Those steps are UNVERIFIED."
     let _ = wait_gone(&gone_from, 15);
     match wait_for_app(&before, 60) {
         Ok((label, id, info)) => println!("back: {label} ({id}), {} {}", info.model, info.version),
-        Err(_) => println!(
-            "the keyboard did not come back as the application within 60 s; check it with `openrealforce list`"
-        ),
+        Err(_) => {
+            println!("the keyboard did not come back as the application within 60 s; check it with `openrealforce list`");
+            println!("{}", device::restart_hint(model));
+        }
     }
     Ok(())
 }
