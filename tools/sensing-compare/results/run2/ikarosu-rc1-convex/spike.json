@@ -1,0 +1,66 @@
+{
+ "points": {
+  "press_mean_mm": 3.368,
+  "press_sd_mm": 0.005,
+  "press_min_mm": 3.361,
+  "press_max_mm": 3.374,
+  "hysteresis_mean_mm": 0.108,
+  "hysteresis_min_mm": 0.097,
+  "hysteresis_max_mm": 0.119,
+  "keys": 27,
+  "pressed": 27,
+  "multi_press_keys": 0
+ },
+ "width_ms": 1.0,
+ "counts": 2000,
+ "levels": {
+  "0.1/s": {
+   "spikes": 6,
+   "duration_s": 69.9,
+   "n": 400,
+   "missed_per_1000": 70.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "ghosts": []
+  },
+  "1/s": {
+   "spikes": 70,
+   "duration_s": 69.9,
+   "n": 400,
+   "missed_per_1000": 70.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "ghosts": []
+  },
+  "10/s": {
+   "spikes": 687,
+   "duration_s": 69.9,
+   "n": 400,
+   "missed_per_1000": 70.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "ghosts": []
+  }
+ },
+ "cfg": "ikarosu-rc1",
+ "curve": "convex",
+ "job": "spike",
+ "seed": 4,
+ "label": "ikarosu-rc1, 3.0 mm",
+ "job_wall_s": 1814.2
+}

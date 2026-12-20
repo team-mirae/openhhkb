@@ -3,6 +3,7 @@ noise and baseline drift. Nothing here knows about a firmware; drivers.py turns 
 
 Every assumption is labelled in ../../analysis/sensing-comparison.md ("Common physical scale").
 """
+import bisect
 import math
 import random
 
@@ -56,10 +57,15 @@ class Path:
     def __init__(self):
         self.seg = []      # (t0, t1, x0, x1) sorted, non-overlapping
         self.wob = []      # (t0, t1, amp_mm, hz, phase)
+        self._t0s = []
 
     def ramp(self, t0, t1, x0, x1):
-        self.seg.append((t0, t1, x0, x1))
-        self.seg.sort()
+        if self.seg and t0 < self.seg[-1][0]:
+            self.seg.append((t0, t1, x0, x1))
+            self.seg.sort()
+        else:
+            self.seg.append((t0, t1, x0, x1))
+        self._t0s = None
         return self
 
     def hold(self, t0, t1, x):
@@ -70,10 +76,13 @@ class Path:
         return self
 
     def x(self, t):
+        """As a scan of every segment in order (the last one that has started decides), found by bisection."""
+        if self._t0s is None:
+            self._t0s = [s[0] for s in self.seg]
         x = 0.0
-        for t0, t1, x0, x1 in self.seg:
-            if t < t0:
-                break
+        i = bisect.bisect_right(self._t0s, t) - 1
+        if i >= 0:
+            t0, t1, x0, x1 = self.seg[i]
             x = x1 if t >= t1 else x0 + (x1 - x0) * _ease((t - t0) / (t1 - t0) if t1 > t0 else 1.0)
         for t0, t1, a, hz, ph in self.wob:
             if t0 <= t < t1:
@@ -103,12 +112,22 @@ class Noise:
         self.scale = scale
         self.drift = drift          # function t_ms -> counts added to every key's level, or None
         self.spikes = list(spikes)  # (key, t0_ms, t1_ms, counts)
+        self._by_key = {}
+        for k, t0, t1, c in sorted(self.spikes, key=lambda s: s[1]):
+            self._by_key.setdefault(k, ([], []))
+            self._by_key[k][0].append(t0)
+            self._by_key[k][1].append((t0, t1, c))
+        self._wmax = max([s[2] - s[1] for s in self.spikes] + [0.0])
 
     def sample(self, key, sigma, t):
         v = self.rng.gauss(0.0, sigma * self.scale) if sigma and self.scale else 0.0
         if self.drift:
             v += self.drift(t)
-        for k, t0, t1, c in self.spikes:
-            if k == key and t0 <= t < t1:
-                v += c
+        sp = self._by_key.get(key)
+        if sp:                       # the spikes on this key that started in (t - longest, t]
+            i = bisect.bisect_right(sp[0], t)
+            j = bisect.bisect_left(sp[0], t - self._wmax)
+            for t0, t1, c in sp[1][j:i]:
+                if t0 <= t < t1:
+                    v += c
         return v

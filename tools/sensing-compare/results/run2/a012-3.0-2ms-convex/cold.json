@@ -1,0 +1,301 @@
+{
+ "first_partial": {
+  "Z": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.69,
+   "release_mm": 2.903
+  },
+  "X": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.69,
+   "release_mm": 2.903
+  },
+  "C": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.695,
+   "release_mm": 2.905
+  },
+  "V": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.695,
+   "release_mm": 2.905
+  },
+  "B": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.695,
+   "release_mm": 2.905
+  },
+  "N": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.692,
+   "release_mm": 2.907
+  },
+  "M": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.692,
+   "release_mm": 2.907
+  },
+  "W": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.69,
+   "release_mm": 2.903
+  },
+  "E": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.67,
+   "release_mm": 2.91
+  },
+  "R": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.695,
+   "release_mm": 2.905
+  },
+  "T": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.695,
+   "release_mm": 2.905
+  },
+  "Y": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.692,
+   "release_mm": 2.907
+  }
+ },
+ "second_partial": {
+  "Z": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.978,
+   "release_mm": 2.903
+  },
+  "X": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.978,
+   "release_mm": 2.903
+  },
+  "C": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.98,
+   "release_mm": 2.905
+  },
+  "V": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.976,
+   "release_mm": 2.905
+  },
+  "B": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.976,
+   "release_mm": 2.905
+  },
+  "N": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.974,
+   "release_mm": 2.907
+  },
+  "M": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.98,
+   "release_mm": 2.907
+  },
+  "W": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.978,
+   "release_mm": 2.903
+  },
+  "E": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.98,
+   "release_mm": 2.91
+  },
+  "R": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.976,
+   "release_mm": 2.905
+  },
+  "T": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.976,
+   "release_mm": 2.905
+  },
+  "Y": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.978,
+   "release_mm": 2.907
+  }
+ },
+ "warm": {
+  "Z": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.441,
+   "release_mm": 3.383
+  },
+  "X": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.441,
+   "release_mm": 3.383
+  },
+  "C": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.44,
+   "release_mm": 3.381
+  },
+  "V": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.44,
+   "release_mm": 3.384
+  },
+  "B": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.446,
+   "release_mm": 3.389
+  },
+  "N": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.445,
+   "release_mm": 3.391
+  },
+  "M": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.443,
+   "release_mm": 3.388
+  },
+  "W": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.44,
+   "release_mm": 3.381
+  },
+  "E": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.437,
+   "release_mm": 3.381
+  },
+  "R": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.44,
+   "release_mm": 3.381
+  },
+  "T": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.446,
+   "release_mm": 3.389
+  },
+  "Y": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.443,
+   "release_mm": 3.388
+  },
+  "A": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.437,
+   "release_mm": 3.381
+  },
+  "S": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.437,
+   "release_mm": 3.381
+  },
+  "D": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.444,
+   "release_mm": 3.387
+  },
+  "F": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.446,
+   "release_mm": 3.389
+  }
+ },
+ "error_first": {
+  "mean_mm": -0.751,
+  "min_mm": -0.767,
+  "max_mm": -0.745,
+  "missing": 0
+ },
+ "error_second": {
+  "mean_mm": -0.464,
+  "min_mm": -0.471,
+  "max_mm": -0.457,
+  "missing": 0
+ },
+ "rested_at_power_up": {
+  "A": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.437,
+   "release_mm": 3.381
+  },
+  "S": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.437,
+   "release_mm": 3.381
+  },
+  "D": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.444,
+   "release_mm": 3.387
+  },
+  "F": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.446,
+   "release_mm": 3.389
+  }
+ },
+ "error_rested": {
+  "mean_mm": 0.0,
+  "per_key": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "cfg": "a012-3.0-2ms",
+ "curve": "convex",
+ "job": "cold",
+ "seed": 5,
+ "label": "RC1 A0.12, 3.0 mm, 2 ms (old clock)",
+ "job_wall_s": 279.0
+}

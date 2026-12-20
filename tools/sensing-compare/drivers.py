@@ -20,8 +20,12 @@ import model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(TOOLS, "rc1-emu"))
-sys.path.insert(0, os.path.join(TOOLS, "hybrid-emu"))
+# OPENHHKB_RC1_EMU / OPENHHKB_HYBRID_EMU: run against a snapshot of an emulator (runall.py copies tools/rc1-emu,
+# which another agent may be changing, and records its state).
+RC1_EMU = os.environ.get("OPENHHKB_RC1_EMU", os.path.join(TOOLS, "rc1-emu"))
+HYBRID_EMU = os.environ.get("OPENHHKB_HYBRID_EMU", os.path.join(TOOLS, "hybrid-emu"))
+sys.path.insert(0, RC1_EMU)
+sys.path.insert(0, HYBRID_EMU)
 
 HID = {"A": 4, "B": 5, "C": 6, "D": 7, "E": 8, "F": 9, "G": 10, "H": 11, "I": 12, "J": 13, "K": 14, "L": 15, "M": 16,
        "N": 17, "O": 18, "P": 19, "Q": 20, "R": 21, "S": 22, "T": 23, "U": 24, "V": 25, "W": 26, "X": 27, "Y": 28,
@@ -32,6 +36,7 @@ class Board:
     name = "?"
     travel = 4.0
     period_ms = None
+    record = False       # keep every ADC sample in slog (samples()); off by default: long scenes would fill memory
 
     def scene(self, paths, noise):
         """Start a scene now: paths {legend: model.Path} in ms from now, noise a model.Noise."""
@@ -57,24 +62,30 @@ class RC1Board(Board):
     travel = model.TRAVEL_RC1
     period_ms = 2.0
 
-    def __init__(self, rfb_path, name, curve="linear", settings=None, analog_path=None):
+    def __init__(self, rfb_path, name, curve="linear", settings=None, analog_path=None, legacy_timer=False):
         import rc1_matrix as R
         self.R = R
         self.name, self.curve = name, curve
         flash = bytearray(R.load_app(open(rfb_path, "rb").read()))
         if settings:                       # Topre's settings pages (identity + both banks), 0x08030000-0x0803FFFF
             flash[0x30000:0x40000] = settings
-        self.analog_data = json.load(open(analog_path or os.path.join(TOOLS, "rc1-emu", "rc1_analog.json")))
+        self.analog_data = json.load(open(analog_path or os.path.join(RC1_EMU, "rc1_analog.json")))
         board = self
 
         class KB(R.Keyboard):
+            if legacy_timer:
+                def timer_mhz(self, apb2):
+                    """Before 3ff9d84 the timers counted at SYSCLK: A0.12's TIM7 ticked twice as fast and its
+                    key scan ran every 2 ms instead of 4 ms (the 'legacy' timing of the first comparison)."""
+                    return self.mhz()
+
             def level(self, k, t_us):
                 return board.level(k.legend, t_us / 1e3)
 
             def adc_convert(self, channel):
                 v = super().adc_convert(channel)
                 k, _ = self.decode()
-                if k is not None and channel == 4:
+                if k is not None and channel == 4 and board.record:
                     board.slog.append((self.now / 1e3, k.legend, v))
                 return v
 
@@ -155,8 +166,15 @@ class HybridBoard(Board):
     travel = model.TRAVEL_HHKB
     period_ms = 20.0
 
-    def __init__(self, hfb_path, eeprom_path, readings_path, name="HHKB A2.49", curve="linear", sigma=4.0):
+    def __init__(self, hfb_path, eeprom_path, readings_path, name="HHKB A2.49", curve="linear", sigma=4.0,
+                 rtos=False):
+        """rtos=True: an RTOS image (ikarosu's firmware/) on hybrid_rtos.RtosHybrid; its key reports also come as
+        NKRO bitmaps (report ID 2 on 0x82) once the host stays in report protocol."""
         import hybrid_emu as H
+        base = H.Hybrid
+        if rtos:
+            import hybrid_rtos
+            base = hybrid_rtos.RtosHybrid
         self.name, self.curve, self.sigma = name, curve, sigma
         hfb = open(hfb_path, "rb").read()
         app = hfb[4:0x10004]
@@ -168,7 +186,7 @@ class HybridBoard(Board):
         self.by_idx = {v[0]: k for k, v in self.tables.items()}
         board = self
 
-        class HH(H.Hybrid):
+        class HH(base):
             def adc_sample(self, chselr):
                 idx = self.selected_cell()
                 if idx is None or chselr != 0x2:
@@ -177,7 +195,8 @@ class HybridBoard(Board):
                 if leg is None:
                     return 0
                 v = board.level(leg, self.now / 1e3)
-                board.slog.append((self.now / 1e3, leg, v))
+                if board.record:
+                    board.slog.append((self.now / 1e3, leg, v))
                 return v
 
         self.m = HH(bytes(flash), self.ee)
@@ -206,15 +225,19 @@ class HybridBoard(Board):
     def events(self):
         inv = {u: k for k, u in HID.items()}
         ev = []
-        q = self.m.reports[0x81]
-        for t, d in list(q):
-            if len(d) != 8:
+        q = sorted(list(self.m.reports[0x81]) + [x for x in self.m.reports[0x82] if len(x[1]) == 31 and x[1][0] == 2])
+        for t, d in q:
+            if len(d) == 31:     # NKRO: report ID 2, a constant byte, then a bitmap of usages 0x00-0xE7
+                now = {8 * i + b for i, byte in enumerate(d[2:30]) for b in range(8) if byte >> b & 1 and 8 * i + b > 1}
+            elif len(d) == 8:
+                now = {u for u in d[2:8] if u > 1}
+            else:
                 continue
-            now = {u for u in d[2:8] if u > 1}
             for u in sorted(now - self._held):
                 ev.append((t / 1e3 - self.t0, "down", inv.get(u, u)))
             for u in sorted(self._held - now):
                 ev.append((t / 1e3 - self.t0, "up", inv.get(u, u)))
             self._held = now
-        q.clear()
+        self.m.reports[0x81].clear()
+        self.m.reports[0x82].clear()
         return ev

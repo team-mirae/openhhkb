@@ -1,0 +1,102 @@
+{
+ "points": {
+  "press_mean_mm": 2.552,
+  "press_sd_mm": 0.168,
+  "press_min_mm": 2.184,
+  "press_max_mm": 2.896,
+  "hysteresis_mean_mm": 0.142,
+  "hysteresis_min_mm": 0.134,
+  "hysteresis_max_mm": 0.149,
+  "keys": 27,
+  "pressed": 27,
+  "multi_press_keys": 0
+ },
+ "levels": {
+  "x0.5": {
+   "n": 400,
+   "missed_per_1000": 22.5,
+   "missed_past_per_1000": 0.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "press_lat_ms": {
+    "median": 2.78,
+    "p5": 1.99,
+    "p95": 3.62,
+    "n": 391,
+    "mean": 2.79
+   },
+   "ghosts": []
+  },
+  "x1": {
+   "n": 400,
+   "missed_per_1000": 22.5,
+   "missed_past_per_1000": 0.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "press_lat_ms": {
+    "median": 2.79,
+    "p5": 2.07,
+    "p95": 3.63,
+    "n": 391,
+    "mean": 2.82
+   },
+   "ghosts": []
+  },
+  "x2": {
+   "n": 400,
+   "missed_per_1000": 22.5,
+   "missed_past_per_1000": 0.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "press_lat_ms": {
+    "median": 2.83,
+    "p5": 2.01,
+    "p95": 3.6,
+    "n": 391,
+    "mean": 2.84
+   },
+   "ghosts": []
+  },
+  "x4": {
+   "n": 400,
+   "missed_per_1000": 22.5,
+   "missed_past_per_1000": 0.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "press_lat_ms": {
+    "median": 2.76,
+    "p5": 1.98,
+    "p95": 3.55,
+    "n": 391,
+    "mean": 2.78
+   },
+   "ghosts": []
+  }
+ },
+ "cfg": "ikarosu",
+ "curve": "linear",
+ "job": "sigma",
+ "seed": 3,
+ "label": "ikarosu (Hybrid)",
+ "job_wall_s": 1547.5
+}

@@ -1,0 +1,99 @@
+{
+ "points": {
+  "press_mean_mm": 2.223,
+  "press_sd_mm": 0.193,
+  "press_min_mm": 1.883,
+  "press_max_mm": 2.649,
+  "hysteresis_mean_mm": 0.188,
+  "hysteresis_min_mm": 0.143,
+  "hysteresis_max_mm": 0.233,
+  "keys": 27,
+  "pressed": 27,
+  "multi_press_keys": 0
+ },
+ "width_ms": 1.0,
+ "counts": 2000,
+ "levels": {
+  "0.1/s": {
+   "spikes": 6,
+   "duration_s": 69.9,
+   "n": 400,
+   "missed_per_1000": 2.5,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "ghosts": []
+  },
+  "1/s": {
+   "spikes": 70,
+   "duration_s": 69.9,
+   "n": 400,
+   "missed_per_1000": 2.5,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 0
+   },
+   "extra_per_1000": 0.0,
+   "ghosts": []
+  },
+  "10/s": {
+   "spikes": 687,
+   "duration_s": 69.9,
+   "n": 400,
+   "missed_per_1000": 5.0,
+   "extra": {
+    "chatter_press": 0,
+    "chatter_release": 0,
+    "ghost_rest": 0,
+    "ghost_spike": 8
+   },
+   "extra_per_1000": 20.0,
+   "ghosts": [
+    [
+     4368.59,
+     "L"
+    ],
+    [
+     19782.16,
+     "H"
+    ],
+    [
+     21096.84,
+     "I"
+    ],
+    [
+     25491.45,
+     "Y"
+    ],
+    [
+     43624.29,
+     "I"
+    ],
+    [
+     53414.49,
+     "R"
+    ],
+    [
+     55705.2,
+     "N"
+    ],
+    [
+     65484.41,
+     "Z"
+    ]
+   ]
+  }
+ },
+ "cfg": "hhkb",
+ "curve": "linear",
+ "job": "spike",
+ "seed": 4,
+ "label": "HHKB A2.49",
+ "job_wall_s": 271.6
+}

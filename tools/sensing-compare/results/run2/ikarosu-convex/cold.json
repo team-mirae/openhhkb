@@ -1,0 +1,301 @@
+{
+ "first_partial": {
+  "Z": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.893,
+   "release_mm": 2.787
+  },
+  "X": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.995,
+   "release_mm": 2.895
+  },
+  "C": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.983,
+   "release_mm": 2.886
+  },
+  "V": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.06,
+   "release_mm": 2.967
+  },
+  "B": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.942,
+   "release_mm": 2.842
+  },
+  "N": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.946,
+   "release_mm": 2.846
+  },
+  "M": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.782,
+   "release_mm": 2.673
+  },
+  "W": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.089,
+   "release_mm": 2.997
+  },
+  "E": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.281,
+   "release_mm": 3.205
+  },
+  "R": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.14,
+   "release_mm": 3.051
+  },
+  "T": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.164,
+   "release_mm": 3.078
+  },
+  "Y": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.08,
+   "release_mm": 2.988
+  }
+ },
+ "second_partial": {
+  "Z": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.893,
+   "release_mm": 2.787
+  },
+  "X": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.995,
+   "release_mm": 2.895
+  },
+  "C": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.983,
+   "release_mm": 2.886
+  },
+  "V": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.06,
+   "release_mm": 2.967
+  },
+  "B": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.942,
+   "release_mm": 2.842
+  },
+  "N": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.946,
+   "release_mm": 2.846
+  },
+  "M": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.782,
+   "release_mm": 2.673
+  },
+  "W": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.089,
+   "release_mm": 2.997
+  },
+  "E": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.281,
+   "release_mm": 3.205
+  },
+  "R": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.14,
+   "release_mm": 3.051
+  },
+  "T": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.164,
+   "release_mm": 3.078
+  },
+  "Y": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.08,
+   "release_mm": 2.987
+  }
+ },
+ "warm": {
+  "Z": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.893,
+   "release_mm": 2.787
+  },
+  "X": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.995,
+   "release_mm": 2.895
+  },
+  "C": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.983,
+   "release_mm": 2.886
+  },
+  "V": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.06,
+   "release_mm": 2.967
+  },
+  "B": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.942,
+   "release_mm": 2.842
+  },
+  "N": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.946,
+   "release_mm": 2.846
+  },
+  "M": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 2.782,
+   "release_mm": 2.673
+  },
+  "W": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.089,
+   "release_mm": 2.997
+  },
+  "E": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.281,
+   "release_mm": 3.205
+  },
+  "R": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.14,
+   "release_mm": 3.051
+  },
+  "T": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.164,
+   "release_mm": 3.078
+  },
+  "Y": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.08,
+   "release_mm": 2.987
+  },
+  "A": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.02,
+   "release_mm": 2.924
+  },
+  "S": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.002,
+   "release_mm": 2.907
+  },
+  "D": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.178,
+   "release_mm": 3.093
+  },
+  "F": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.229,
+   "release_mm": 3.146
+  }
+ },
+ "error_first": {
+  "mean_mm": 0.0,
+  "min_mm": 0.0,
+  "max_mm": 0.0,
+  "missing": 0
+ },
+ "error_second": {
+  "mean_mm": 0.0,
+  "min_mm": 0.0,
+  "max_mm": 0.0,
+  "missing": 0
+ },
+ "rested_at_power_up": {
+  "A": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.215,
+   "release_mm": 3.133
+  },
+  "S": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.199,
+   "release_mm": 3.121
+  },
+  "D": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.362,
+   "release_mm": 3.296
+  },
+  "F": {
+   "downs": 1,
+   "ups": 1,
+   "press_mm": 3.409,
+   "release_mm": 3.347
+  }
+ },
+ "error_rested": {
+  "mean_mm": 0.189,
+  "per_key": [
+   0.19499999999999984,
+   0.19700000000000006,
+   0.18400000000000016,
+   0.17999999999999972
+  ]
+ },
+ "cfg": "ikarosu",
+ "curve": "convex",
+ "job": "cold",
+ "seed": 5,
+ "label": "ikarosu (Hybrid)",
+ "job_wall_s": 277.5
+}

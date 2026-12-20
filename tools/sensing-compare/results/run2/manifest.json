@@ -1,0 +1,106 @@
+{
+ "started": "2026-12-20 06:43:07 +0900",
+ "emulators": {
+  "rc1-emu": {
+   "head": "c72c69b62d42940373e44cf2efc80069b03d4467",
+   "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "diff_stat": [],
+   "untracked": {},
+   "tree_sha256": "ad77ecdd185ccb79782f782a12220886a64ebe29c92309d52e322bbfda9d2bfb"
+  },
+  "hybrid-emu": {
+   "head": "c72c69b62d42940373e44cf2efc80069b03d4467",
+   "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "diff_stat": [],
+   "untracked": {},
+   "tree_sha256": "1b5194b293b2bb392c9e0fb793bcd535a7fe9f7bf98c3415b31f8e8d67c80dcd"
+  }
+ },
+ "sensing_compare_tree_sha256": "68c210f08faa62eff79fb58b7fb9610e7704975c2d46612ead67db80445260e0",
+ "inputs": {
+  "hhkb_hfb": {
+   "sha256": "4978c4595f8588b682b2815bf088e99493cd1fe42fbf19909bfb387d3af9634e",
+   "name": "HHKB820_FW_JP_A249.hfb"
+  },
+  "ikarosu_hfb": {
+   "sha256": "e7ecfbbc8397709fce79cee31db0d20485fb0c9d03c53c6a4b30412e4dde4e2b",
+   "name": "ikarosu-fw-main-unbound.hfb"
+  },
+  "eeprom": {
+   "sha256": "eb3cd74c23d0db82e4c6da9551b5fe1032f7c245b17c4c1e06bccfd4e5f9226b",
+   "name": "eeprom (6 KiB)"
+  },
+  "readings": {
+   "sha256": "7fc958ed4880580df7dc4572414ddee8ab078b491b3fb8a6670689386b00a424",
+   "name": "2026-11-27-dmk-readings-bottom-out.txt"
+  },
+  "stock_rfb": {
+   "sha256": "c959500a3523ed0dac42172104a1b0b749450c5623f5771c2feec2356ba78028",
+   "name": "C1HJ_verA012.rfb"
+  },
+  "ikarosu_rc1": {
+   "sha256": "2864c47795acb61688bad0f4fda60614958a5b81c308a24bf6c1fcb0d030d8df",
+   "name": "ikarosu-rc1-0.3.3-c1hj.rfb"
+  }
+ },
+ "versions": {
+  "ikarosu": "1.1.2-ac0d8ac",
+  "ikarosu-rc1": "ikarosu-rc1-0.3.3-c1hj.rfb"
+ },
+ "configs": {
+  "hhkb": {
+   "fw": "hhkb",
+   "label": "HHKB A2.49"
+  },
+  "ikarosu": {
+   "fw": "ikarosu",
+   "label": "ikarosu (Hybrid)"
+  },
+  "a012-3.0": {
+   "fw": "a012",
+   "apc": 3,
+   "label": "RC1 A0.12, 3.0 mm, 4 ms"
+  },
+  "a012-2.2": {
+   "fw": "a012",
+   "apc": 2,
+   "label": "RC1 A0.12, 2.2 mm, 4 ms"
+  },
+  "a012-3.0-2ms": {
+   "fw": "a012",
+   "apc": 3,
+   "legacy": true,
+   "label": "RC1 A0.12, 3.0 mm, 2 ms (old clock)"
+  },
+  "a012-2.2-2ms": {
+   "fw": "a012",
+   "apc": 2,
+   "legacy": true,
+   "label": "RC1 A0.12, 2.2 mm, 2 ms (old clock)"
+  },
+  "ikarosu-rc1": {
+   "fw": "ikarosu-rc1",
+   "apc": 3,
+   "label": "ikarosu-rc1, 3.0 mm"
+  }
+ },
+ "curves": [
+  "linear",
+  "convex"
+ ],
+ "jobs": {
+  "corpus": 2,
+  "sigma": 3,
+  "spike": 4,
+  "base": 1,
+  "cold": 5
+ },
+ "hhkb_sigma": 4.0,
+ "python": "3.13.15",
+ "finished": "2026-12-20 08:37:10 +0900",
+ "failed": [],
+ "emulators_at_end": {
+  "rc1-emu": "ad77ecdd185ccb79782f782a12220886a64ebe29c92309d52e322bbfda9d2bfb",
+  "hybrid-emu": "1b5194b293b2bb392c9e0fb793bcd535a7fe9f7bf98c3415b31f8e8d67c80dcd"
+ }
+}
